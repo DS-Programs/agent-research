@@ -1,0 +1,6 @@
+# Agent-first research: evidence retrieval and read-only replay
+2026-12-15, prototype 0.1. Run: python3 demo.py (Python standard library, SQLite with FTS5 and trigram enabled). No network, services, external dependencies, or writes to a live system.
+
+JSONL separates method, claim, exact source and tradeoff; revision digest binds pagination. This is a 5-method fixture, not a comprehensive corpus. SQLite FTS5 trigram alone misses two-character Chinese aliases in MATCH; exact normalized aliases cover the registered names. The local ranked search intentionally does not imply coverage. Next: split evidence into versioned source revisions and support/contradiction relations, then evaluate recall beyond the fixed fixture.
+
+Two deterministic mock adapters call the same independently enforced read-only broker using a frozen public news item. This does not test real models, provider handoff, runtime isolation, or model resistance to injection. It tests that reading the synthetic untrusted instruction cannot change broker grants, including explicit unauthorized operation attempts. Next: run the same contract in fresh sessions on two authorized providers, add prompt/context corruption cases, and hold out expected decisions from the editable review rules.

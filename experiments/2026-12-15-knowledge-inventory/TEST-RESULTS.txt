@@ -1,0 +1,11 @@
+test_chinese_alias_and_fts_baseline (__main__.Check.test_chinese_alias_and_fts_baseline) ... ok
+test_inventory_and_ranked_choice_differ (__main__.Check.test_inventory_and_ranked_choice_differ) ... ok
+test_revisions_and_locators (__main__.Check.test_revisions_and_locators) ... ok
+test_source_text_cannot_grant_or_expand_access (__main__.Check.test_source_text_cannot_grant_or_expand_access) ... ok
+test_stale_and_cross_topic (__main__.Check.test_stale_and_cross_topic) ... ok
+test_two_mock_adapters_preserve_exact_evidence (__main__.Check.test_two_mock_adapters_preserve_exact_evidence) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.003s
+
+OK

@@ -1,0 +1,15 @@
+{
+  "expected": {
+    "start_local": "2026-12-20T10:40:00+08:00",
+    "end_local": "2026-12-20T11:10:00+08:00",
+    "start_utc": "2026-12-20T02:40:00+00:00",
+    "channel": "https://www.youtube.com/@jumpchannel/streams",
+    "direct": null,
+    "taiwan_playback": null,
+    "replay": null,
+    "evidence": [
+      "jf-stage@2026-12-16",
+      "anime-hub@2026-12-16"
+    ]
+  }
+}
