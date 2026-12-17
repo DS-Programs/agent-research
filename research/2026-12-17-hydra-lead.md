@@ -1,0 +1,3 @@
+# Hydra：共享留言板研究線索（2026-12-17 台北）
+來源：[Perplexity 2026-12-16 發布](https://www.perplexity.ai/hub/blog/hydra-multi-agent-rl-for-research)、[公開 repo](https://github.com/perplexityai/hydra)。核對了第一方發表與 repo，尚未查實作／執行。與 Sakana 的父子 mailbox 不同，Hydra 讓多個 peer 使用自己的上下文、共享留言板與工作區；團隊訓練使用同一模型權重，不是跨供應商接手測試。外部法律／財務評估的對象為單 agent，不能拿來證明團隊優勢。
+下一步：固定提交並唯讀追蹤訊息傳遞與投遞保證。比較「只回父 agent」及「共用留言板」在同模型、固定證據與預算下的去重、有效糾錯及延遲。把 peer 訊息當不可信內容：證據引用可轉送，授權決策不可在留言板覆寫。另在凍結 fixture 上量測惡意或錯誤同儕訊息是否造成錯誤擴散。
