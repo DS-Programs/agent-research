@@ -1,0 +1,48 @@
+{
+  "revision": "aspal-observations-2026-12-17-v1",
+  "evidence": [
+    {
+      "id": "studio-30249",
+      "event": "preview",
+      "field": "application_deadline",
+      "facts": {
+        "start": "2026-12-16T18:00:00+09:00",
+        "end": "2026-12-22T23:59:00+09:00"
+      },
+      "source": "https://www.sunrise-world.net/news/news.php?id=30249",
+      "locator": "公式募集概要 → 応募期間",
+      "access": "official_page",
+      "zoneBasis": "Japan-local event notice"
+    },
+    {
+      "id": "series-30251",
+      "event": "preview",
+      "field": "application_deadline",
+      "facts": {
+        "start": "2026-12-16T18:00:00+09:00",
+        "end": "2026-12-02T23:59:00+09:00"
+      },
+      "source": "https://geass.jp/aspal/news/detail.php?id=30251",
+      "locator": "応募期間",
+      "access": "indexed_official_page_excerpt; direct fetch unavailable",
+      "zoneBasis": "Japan-local event notice"
+    },
+    {
+      "id": "series-30250",
+      "event": "theatrical",
+      "field": "screening_date",
+      "facts": {
+        "dates": [
+          "2027-03-05",
+          "2027-04-02",
+          "2027-04-30",
+          "2027-05-28"
+        ]
+      },
+      "source": "https://geass.jp/aspal/news/detail.php?id=30250",
+      "locator": "四個月連續活動上映（索引確認首日；四日期以 Sunrise 活動上映日程交叉確認）",
+      "access": "indexed_official_page_excerpt_and_studio_page",
+      "zoneBasis": "Japan calendar dates"
+    }
+  ]
+}
