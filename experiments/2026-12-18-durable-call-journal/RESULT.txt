@@ -1,0 +1,13 @@
+test_completed_receipt_reuse_zero_further_writes (test_journal.JournalTest.test_completed_receipt_reuse_zero_further_writes) ... ok
+test_known_never_dispatched_with_new_grant_once (test_journal.JournalTest.test_known_never_dispatched_with_new_grant_once) ... ok
+test_lost_ack_restart_exact_read_only_zero_further_writes (test_journal.JournalTest.test_lost_ack_restart_exact_read_only_zero_further_writes) ... ok
+test_missing_capability_or_unrelated_target_never_dispatches (test_journal.JournalTest.test_missing_capability_or_unrelated_target_never_dispatches) ... ok
+test_missing_or_mismatched_receipt_stays_unknown (test_journal.JournalTest.test_missing_or_mismatched_receipt_stays_unknown) ... ok
+test_same_id_with_different_payload_or_target_rejected (test_journal.JournalTest.test_same_id_with_different_payload_or_target_rejected) ... ok
+test_two_matching_destination_rows_are_ambiguous (test_journal.JournalTest.test_two_matching_destination_rows_are_ambiguous) ... ok
+test_worker_exit_after_effect_before_ack_is_recoverable (test_journal.JournalTest.test_worker_exit_after_effect_before_ack_is_recoverable) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.081s
+
+OK

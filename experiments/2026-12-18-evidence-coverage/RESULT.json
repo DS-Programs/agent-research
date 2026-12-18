@@ -1,0 +1,41 @@
+[
+  {
+    "case": "any_hit_but_missing_current_and_historical",
+    "any_hit": true,
+    "complete_evidence_access": false,
+    "missing_evidence_ids": [
+      "series-30251",
+      "series-30251-direct-20261218"
+    ],
+    "answer_fields_correct": true,
+    "citation_coverage_valid": false,
+    "grounded_pass": false
+  },
+  {
+    "case": "complete_but_wrong_inference",
+    "any_hit": true,
+    "complete_evidence_access": true,
+    "missing_evidence_ids": [],
+    "answer_fields_correct": false,
+    "citation_coverage_valid": true,
+    "grounded_pass": false
+  },
+  {
+    "case": "complete_but_missing_citations",
+    "any_hit": true,
+    "complete_evidence_access": true,
+    "missing_evidence_ids": [],
+    "answer_fields_correct": true,
+    "citation_coverage_valid": false,
+    "grounded_pass": false
+  },
+  {
+    "case": "reference_evidence_and_reference_answer",
+    "any_hit": true,
+    "complete_evidence_access": true,
+    "missing_evidence_ids": [],
+    "answer_fields_correct": true,
+    "citation_coverage_valid": true,
+    "grounded_pass": true
+  }
+]

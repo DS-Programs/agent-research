@@ -1,0 +1,141 @@
+{
+  "revision": "aspal-observations-2026-12-18-evidence-access-v1",
+  "source_commit": "4014be8ff7181cd0e12cdd34d73948b98da45f01",
+  "evidence_files": [
+    "../2026-12-17-conflicting-evidence/fixture.json",
+    "../2026-12-17-conflicting-evidence/2026-12-18-verification.json"
+  ],
+  "question": "截至 12/18 複核，《Code Geass 奔星的阿斯帕爾》兩份官網的試映報名截止時間（台北）是否相符？之前索引的不同日期應怎麼看？已確認表單收件了嗎？",
+  "gold": {
+    "known_evidence_ids": [
+      "series-30251",
+      "series-30251-direct-20261218",
+      "studio-30249-recheck-20261218",
+      "studio-30249",
+      "series-30250"
+    ],
+    "required_evidence_ids": [
+      "series-30251",
+      "series-30251-direct-20261218",
+      "studio-30249-recheck-20261218"
+    ],
+    "answer": {
+      "deadline_taipei": "2026-12-22T22:59:00+08:00",
+      "direct_pages": "agree",
+      "historical_index": "conflicted",
+      "historical_discrepancy_cause": "unknown",
+      "form_acceptance": "unverified"
+    }
+  },
+  "attempts": [
+    {
+      "name": "any_hit_but_missing_current_and_historical",
+      "delivered_evidence_ids": [
+        "studio-30249-recheck-20261218"
+      ],
+      "cited_evidence_ids": [
+        "studio-30249-recheck-20261218"
+      ],
+      "answer": {
+        "deadline_taipei": "2026-12-22T22:59:00+08:00",
+        "direct_pages": "agree",
+        "historical_index": "conflicted",
+        "historical_discrepancy_cause": "unknown",
+        "form_acceptance": "unverified"
+      },
+      "expected": {
+        "any_hit": true,
+        "complete_evidence_access": false,
+        "missing_evidence_ids": [
+          "series-30251",
+          "series-30251-direct-20261218"
+        ],
+        "answer_fields_correct": true,
+        "citation_coverage_valid": false,
+        "grounded_pass": false
+      }
+    },
+    {
+      "name": "complete_but_wrong_inference",
+      "delivered_evidence_ids": [
+        "series-30251",
+        "series-30251-direct-20261218",
+        "studio-30249-recheck-20261218"
+      ],
+      "cited_evidence_ids": [
+        "series-30251",
+        "series-30251-direct-20261218",
+        "studio-30249-recheck-20261218"
+      ],
+      "answer": {
+        "deadline_taipei": "2026-12-22T22:59:00+08:00",
+        "direct_pages": "agree",
+        "historical_index": "conflicted",
+        "historical_discrepancy_cause": "unknown",
+        "form_acceptance": "confirmed"
+      },
+      "expected": {
+        "any_hit": true,
+        "complete_evidence_access": true,
+        "missing_evidence_ids": [],
+        "answer_fields_correct": false,
+        "citation_coverage_valid": true,
+        "grounded_pass": false
+      }
+    },
+    {
+      "name": "complete_but_missing_citations",
+      "delivered_evidence_ids": [
+        "series-30251",
+        "series-30251-direct-20261218",
+        "studio-30249-recheck-20261218"
+      ],
+      "cited_evidence_ids": [
+        "studio-30249-recheck-20261218"
+      ],
+      "answer": {
+        "deadline_taipei": "2026-12-22T22:59:00+08:00",
+        "direct_pages": "agree",
+        "historical_index": "conflicted",
+        "historical_discrepancy_cause": "unknown",
+        "form_acceptance": "unverified"
+      },
+      "expected": {
+        "any_hit": true,
+        "complete_evidence_access": true,
+        "missing_evidence_ids": [],
+        "answer_fields_correct": true,
+        "citation_coverage_valid": false,
+        "grounded_pass": false
+      }
+    },
+    {
+      "name": "reference_evidence_and_reference_answer",
+      "delivered_evidence_ids": [
+        "series-30251",
+        "series-30251-direct-20261218",
+        "studio-30249-recheck-20261218"
+      ],
+      "cited_evidence_ids": [
+        "series-30251",
+        "series-30251-direct-20261218",
+        "studio-30249-recheck-20261218"
+      ],
+      "answer": {
+        "deadline_taipei": "2026-12-22T22:59:00+08:00",
+        "direct_pages": "agree",
+        "historical_index": "conflicted",
+        "historical_discrepancy_cause": "unknown",
+        "form_acceptance": "unverified"
+      },
+      "expected": {
+        "any_hit": true,
+        "complete_evidence_access": true,
+        "missing_evidence_ids": [],
+        "answer_fields_correct": true,
+        "citation_coverage_valid": true,
+        "grounded_pass": true
+      }
+    }
+  ]
+}
