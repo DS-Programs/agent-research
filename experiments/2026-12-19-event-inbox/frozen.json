@@ -1,0 +1,8 @@
+{
+  "scope": "news-public-dec19-sample",
+  "records": [
+    {"url": "https://realsound.jp/tech/2026/12/post-2620660.html", "locator": "programme announcement and first paragraph", "observed": "2026-12-19", "claim": "The successor competition is presented as a collaboration variety video, not evidence of a formal search."},
+    {"url": "https://www.city.uji.kyoto.jp/site/murasaki/105506.html", "locator": "contents: wind festival and limited live performance", "observed": "2026-12-19", "claim": "The city announced a December 19 concert with five school ensembles and TRUE."},
+    {"url": "https://shop.asobistore.jp/feature/cg_15th_fyo", "locator": "notes below the merchandise selection", "observed": "2026-12-19", "claim": "The store listed December 20 (Japan date) as the end of the order window."}
+  ]
+}

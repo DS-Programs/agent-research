@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-19",
+  "research_question": "Can an authorized successor enumerate the same durable evidence snapshot after consumer interruption without inheriting grants?",
+  "method": "scope-bound durable inbox plus atomic resume cursor and local snapshot highwater",
+  "scope": "offline with three public source assertions and mock adapters",
+  "result": {
+    "tests_passed": 10,
+    "tests_failed": 0,
+    "crash_modes": [
+      "process_exit_before_commit",
+      "process_exit_after_commit_before_ack"
+    ],
+    "python": "3.12.16",
+    "sqlite": "3.55.0"
+  },
+  "failure_policy": {
+    "same_event_same_payload": "return replay; do not advance cursor",
+    "same_event_changed_payload": "surface conflict; retain evidence",
+    "source_gap": "block advance and reconcile externally"
+  },
+  "not_validated": [
+    "live MCP or provider APIs",
+    "source replay or retention guarantees",
+    "power loss",
+    "production ACL",
+    "cross-provider model output",
+    "end-to-end exactly-once processing"
+  ],
+  "next": "test replay and gap reconciliation under a documented upstream before two-model comparison",
+  "sources": [
+    "https://modelcontextprotocol.io/seps/3415-events-extension#ordering-and-delivery-guarantees",
+    "https://developers.cloudflare.com/changelog/post/2026-12-18-mcp-portals-events/",
+    "https://arxiv.org/html/2612.25039v1",
+    "https://arxiv.org/html/2612.23599v1"
+  ]
+}

@@ -1,0 +1,15 @@
+test_checkpoint_and_payload_cannot_restore_grants (test_inbox.TestInbox.test_checkpoint_and_payload_cannot_restore_grants) ... ok
+test_crash_after_commit_before_ack_does_not_duplicate (test_inbox.TestInbox.test_crash_after_commit_before_ack_does_not_duplicate) ... ok
+test_crash_before_commit_rolls_back_both (test_inbox.TestInbox.test_crash_before_commit_rolls_back_both) ... ok
+test_equal_text_distinct_occurrences (test_inbox.TestInbox.test_equal_text_distinct_occurrences) ... ok
+test_gap_persists_and_blocks_unreconciled_advance (test_inbox.TestInbox.test_gap_persists_and_blocks_unreconciled_advance) ... ok
+test_replay_never_advances_opaque_cursor (test_inbox.TestInbox.test_replay_never_advances_opaque_cursor) ... ok
+test_same_id_changed_payload_not_silently_overwritten (test_inbox.TestInbox.test_same_id_changed_payload_not_silently_overwritten) ... ok
+test_scope_separates_same_id (test_inbox.TestInbox.test_scope_separates_same_id) ... ok
+test_snapshot_reopens_with_new_mock_wire_format (test_inbox.TestInbox.test_snapshot_reopens_with_new_mock_wire_format) ... ok
+test_stale_writer_cannot_move_cursor (test_inbox.TestInbox.test_stale_writer_cannot_move_cursor) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.114s
+
+OK
