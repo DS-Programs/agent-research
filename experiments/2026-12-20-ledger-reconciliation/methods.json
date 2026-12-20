@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "topic": "recovery-after-event-stream-interruption",
+  "methods": [
+    {
+      "id": "application-cursor-replay",
+      "aliases": ["native event replay", "resume cursor"],
+      "procedure": "Persist an upstream-scoped cursor with deduplicated evidence. Resume using the same subscription identity while cursor history is retained.",
+      "guarantee": "Historical replay only under the provider's documented ordering, scope and retention; no guarantee from connection uptime.",
+      "failure": "On expired or null cursor, surface a gap and use a declared fallback.",
+      "evidence": [
+        {"url":"https://developers.openai.com/plugins/build/mcp-events","locator":"Subscription lifecycle / replay and cursor support"},
+        {"url":"https://go.sdk.modelcontextprotocol.io/protocol/","locator":"Protocol 2026-07-28 removal of SSE transport resumability"}
+      ]
+    },
+    {
+      "id": "pinned-publication-ledger",
+      "aliases": ["bounded ledger recovery", "publication-window reconciliation"],
+      "procedure": "Read an authoritative pinned revision, enumerate every required completed slot after the durable checkpoint and validate markers and body identity. Atomically advance only once the range is contiguous.",
+      "guarantee": "Covers declared completed publications in that range, not unseen upstream news or original events.",
+      "failure": "Require a trusted schedule, immutable scope/identity, retention and explicit empties; missing slot is unknown, never zero events.",
+      "evidence": [
+        {"url":"https://docs.github.com/en/rest/repos/contents#get-repository-content","locator":"ref parameter"},
+        {"url":"https://git-scm.com/docs/gitrevisions","locator":"Specifying revisions"},
+        {"path":"test_replay.py","locator":"test_gap_survives_reopen_then_clears_with_empty_slot"}
+      ]
+    },
+    {
+      "id": "authoritative-relist",
+      "aliases": ["relist after 410", "snapshot then watch"],
+      "procedure": "On expired history, discard the stale cache, re-list a consistent authoritative current view, and restart updates from that view's own revision.",
+      "guarantee": "Restores current state at the new revision. Does not recover an object created and deleted within the unobserved gap.",
+      "failure": "If event history matters, preserve an explicit gap marker or obtain a separate historical source.",
+      "evidence": [
+        {"url":"https://kubernetes.io/docs/reference/using-api/api-concepts/#efficient-detection-of-changes","locator":"410 Gone and client relist"}
+      ]
+    }
+  ]
+}
