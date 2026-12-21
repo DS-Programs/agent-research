@@ -1,0 +1,10 @@
+test_contract_via_cli (test_coverage.CoverageTests.test_contract_via_cli) ... ok
+test_filter_does_not_hide_conflicting_metadata (test_coverage.CoverageTests.test_filter_does_not_hide_conflicting_metadata) ... ok
+test_filters (test_coverage.CoverageTests.test_filters) ... ok
+test_order_and_multi_article_provenance (test_coverage.CoverageTests.test_order_and_multi_article_provenance) ... ok
+test_revision_mismatch_fails_closed (test_coverage.CoverageTests.test_revision_mismatch_fails_closed) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.086s
+
+OK

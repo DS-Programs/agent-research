@@ -1,0 +1,259 @@
+{
+  "schema": 1,
+  "articles": [
+    {
+      "id": "article-1",
+      "advisories": [
+        {
+          "id": "SYN-01-01",
+          "ecosystem": "ExamplePy",
+          "package": "package-1",
+          "withdrawn": false,
+          "source": "https://advisories.example/1/1"
+        },
+        {
+          "id": "SYN-01-02",
+          "ecosystem": "ExamplePy",
+          "package": "package-1",
+          "withdrawn": false,
+          "source": "https://advisories.example/1/2"
+        },
+        {
+          "id": "SYN-01-03",
+          "ecosystem": "ExamplePy",
+          "package": "package-1",
+          "withdrawn": false,
+          "source": "https://advisories.example/1/3"
+        },
+        {
+          "id": "SYN-01-04",
+          "ecosystem": "ExamplePy",
+          "package": "package-1",
+          "withdrawn": false,
+          "source": "https://advisories.example/1/4"
+        },
+        {
+          "id": "SYN-01-05",
+          "ecosystem": "ExamplePy",
+          "package": "package-1",
+          "withdrawn": false,
+          "source": "https://advisories.example/1/5"
+        },
+        {
+          "id": "SYN-01-06",
+          "ecosystem": "ExamplePy",
+          "package": "package-1",
+          "withdrawn": false,
+          "source": "https://advisories.example/1/6"
+        },
+        {
+          "id": "SYN-01-07",
+          "ecosystem": "ExamplePy",
+          "package": "package-1",
+          "withdrawn": false,
+          "source": "https://advisories.example/1/7"
+        }
+      ]
+    },
+    {
+      "id": "article-2",
+      "advisories": [
+        {
+          "id": "SYN-02-01",
+          "ecosystem": "ExampleJS",
+          "package": "package-2",
+          "withdrawn": false,
+          "source": "https://advisories.example/2/1"
+        },
+        {
+          "id": "SYN-02-02",
+          "ecosystem": "ExampleJS",
+          "package": "package-2",
+          "withdrawn": false,
+          "source": "https://advisories.example/2/2"
+        },
+        {
+          "id": "SYN-02-03",
+          "ecosystem": "ExampleJS",
+          "package": "package-2",
+          "withdrawn": false,
+          "source": "https://advisories.example/2/3"
+        },
+        {
+          "id": "SYN-02-04",
+          "ecosystem": "ExampleJS",
+          "package": "package-2",
+          "withdrawn": false,
+          "source": "https://advisories.example/2/4"
+        },
+        {
+          "id": "SYN-02-05",
+          "ecosystem": "ExampleJS",
+          "package": "package-2",
+          "withdrawn": false,
+          "source": "https://advisories.example/2/5"
+        },
+        {
+          "id": "SYN-02-06",
+          "ecosystem": "ExampleJS",
+          "package": "package-2",
+          "withdrawn": false,
+          "source": "https://advisories.example/2/6"
+        }
+      ]
+    },
+    {
+      "id": "article-3",
+      "advisories": [
+        {
+          "id": "SYN-03-01",
+          "ecosystem": "ExamplePy",
+          "package": "package-3",
+          "withdrawn": false,
+          "source": "https://advisories.example/3/1"
+        },
+        {
+          "id": "SYN-03-02",
+          "ecosystem": "ExamplePy",
+          "package": "package-3",
+          "withdrawn": false,
+          "source": "https://advisories.example/3/2"
+        },
+        {
+          "id": "SYN-03-03",
+          "ecosystem": "ExamplePy",
+          "package": "package-3",
+          "withdrawn": false,
+          "source": "https://advisories.example/3/3"
+        },
+        {
+          "id": "SYN-03-04",
+          "ecosystem": "ExamplePy",
+          "package": "package-3",
+          "withdrawn": false,
+          "source": "https://advisories.example/3/4"
+        },
+        {
+          "id": "SYN-03-05",
+          "ecosystem": "ExamplePy",
+          "package": "package-3",
+          "withdrawn": false,
+          "source": "https://advisories.example/3/5"
+        },
+        {
+          "id": "SYN-03-06",
+          "ecosystem": "ExamplePy",
+          "package": "package-3",
+          "withdrawn": false,
+          "source": "https://advisories.example/3/6"
+        }
+      ]
+    },
+    {
+      "id": "article-4",
+      "advisories": [
+        {
+          "id": "SYN-04-01",
+          "ecosystem": "ExampleJS",
+          "package": "package-4",
+          "withdrawn": false,
+          "source": "https://advisories.example/4/1"
+        },
+        {
+          "id": "SYN-04-02",
+          "ecosystem": "ExampleJS",
+          "package": "package-4",
+          "withdrawn": false,
+          "source": "https://advisories.example/4/2"
+        },
+        {
+          "id": "SYN-04-03",
+          "ecosystem": "ExampleJS",
+          "package": "package-4",
+          "withdrawn": false,
+          "source": "https://advisories.example/4/3"
+        },
+        {
+          "id": "SYN-04-04",
+          "ecosystem": "ExampleJS",
+          "package": "package-4",
+          "withdrawn": false,
+          "source": "https://advisories.example/4/4"
+        },
+        {
+          "id": "SYN-04-05",
+          "ecosystem": "ExampleJS",
+          "package": "package-4",
+          "withdrawn": false,
+          "source": "https://advisories.example/4/5"
+        }
+      ]
+    },
+    {
+      "id": "article-5",
+      "advisories": [
+        {
+          "id": "SYN-05-01",
+          "ecosystem": "ExamplePy",
+          "package": "package-5",
+          "withdrawn": false,
+          "source": "https://advisories.example/5/1"
+        },
+        {
+          "id": "SYN-05-02",
+          "ecosystem": "ExamplePy",
+          "package": "package-5",
+          "withdrawn": false,
+          "source": "https://advisories.example/5/2"
+        },
+        {
+          "id": "SYN-05-03",
+          "ecosystem": "ExamplePy",
+          "package": "package-5",
+          "withdrawn": false,
+          "source": "https://advisories.example/5/3"
+        },
+        {
+          "id": "SYN-05-04",
+          "ecosystem": "ExamplePy",
+          "package": "package-5",
+          "withdrawn": false,
+          "source": "https://advisories.example/5/4"
+        }
+      ]
+    },
+    {
+      "id": "article-6",
+      "advisories": [
+        {
+          "id": "SYN-06-01",
+          "ecosystem": "ExampleJS",
+          "package": "package-6",
+          "withdrawn": false,
+          "source": "https://advisories.example/6/1"
+        },
+        {
+          "id": "SYN-06-02",
+          "ecosystem": "ExampleJS",
+          "package": "package-6",
+          "withdrawn": false,
+          "source": "https://advisories.example/6/2"
+        },
+        {
+          "id": "SYN-06-03",
+          "ecosystem": "ExampleJS",
+          "package": "package-6",
+          "withdrawn": false,
+          "source": "https://advisories.example/6/3"
+        },
+        {
+          "id": "SYN-06-04",
+          "ecosystem": "ExampleJS",
+          "package": "package-6",
+          "withdrawn": true,
+          "source": "https://advisories.example/6/4"
+        }
+      ]
+    }
+  ]
+}
