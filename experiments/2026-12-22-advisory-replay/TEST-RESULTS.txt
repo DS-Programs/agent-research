@@ -1,0 +1,28 @@
+test_cli_baseline (test_inventory.Tests.test_cli_baseline) ... ok
+test_cutoff_is_exact (test_inventory.Tests.test_cutoff_is_exact) ... ok
+test_invalid_sequence_and_fork_independent_of_pin (test_inventory.Tests.test_invalid_sequence_and_fork_independent_of_pin) ... ok
+test_order_and_revision_pin (test_inventory.Tests.test_order_and_revision_pin) ... ok
+test_replay_preserves_both_revision_views (test_inventory.Tests.test_replay_preserves_both_revision_views) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.175s
+
+OK
+{
+  "checkpoint": 80,
+  "input_revision": "81bed1643a219d7916b8354f2e4f4807f265e5047f410402dfbc3ab814004dc2",
+  "articles": 80,
+  "first_source_ids": 76,
+  "advisory_ids": 156,
+  "provenance": 156,
+  "without_id": 4
+}
+{
+  "checkpoint": 82,
+  "input_revision": "81bed1643a219d7916b8354f2e4f4807f265e5047f410402dfbc3ab814004dc2",
+  "articles": 80,
+  "first_source_ids": 77,
+  "advisory_ids": 156,
+  "provenance": 156,
+  "without_id": 3
+}
