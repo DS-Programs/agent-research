@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "runs_per_query": 5,
+  "results": [
+    {
+      "methods": 100,
+      "records": 401,
+      "corpus_bytes": 163688,
+      "index_bytes": 249856,
+      "build_ms": 17.09,
+      "median_list_page_2_ms": 2.47,
+      "median_search_ms": 3.3,
+      "median_get_ms": 1.84
+    },
+    {
+      "methods": 1000,
+      "records": 4001,
+      "corpus_bytes": 1636988,
+      "index_bytes": 2273280,
+      "build_ms": 142.18,
+      "median_list_page_2_ms": 24.48,
+      "median_search_ms": 32.31,
+      "median_get_ms": 17.91
+    },
+    {
+      "methods": 10000,
+      "records": 40001,
+      "corpus_bytes": 16387988,
+      "index_bytes": 22626304,
+      "build_ms": 1299.61,
+      "median_list_page_2_ms": 234.09,
+      "median_search_ms": 342.24,
+      "median_get_ms": 177.98
+    }
+  ],
+  "note": "Duplicate-shaped synthetic rows, no semantic quality measurement. Each query rechecks full normalized index digest and scans methods in Python; not production scaling."
+}

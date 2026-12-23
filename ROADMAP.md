@@ -1,6 +1,6 @@
 # Agent Runtime 產品路線圖
 
-更新：2026-12-23 12:01（Asia/Taipei）。使用者明確將**可獨立使用的共用知識庫列為第一優先**，先接現有 Coding Agent，不等待自有 Harness。本文件定義目標架構、依賴關係、驗收標準及下一步；未通過驗收的功能不標記為已完成。研究記錄與此路線圖分開保存。
+更新：2026-12-23（Asia/Taipei）。使用者明確將**可獨立使用的共用知識庫列為第一優先**，先接現有 Coding Agent，不等待自有 Harness。本文件定義目標架構、依賴關係、驗收標準及下一步；未通過驗收的功能不標記為已完成。研究記錄與此路線圖分開保存。
 
 ## 產品願景
 
@@ -111,15 +111,18 @@ CLI / scheduler / event ingress
 | [範圍記憶](research/2026-12-22-scope-and-version.md) | M1 scope/coverage/version | 文獻及原始碼分析 |
 | Sakana Code / Harness² | Runtime 插件邊界與 M4 優化迴圈 | 參考設計；非直接採用 |
 
-尚未有可獨立使用的正式知識庫或跨真實供應商驗收。原型保留為回歸測試及設計證據，不為了整合而直接複製未驗證的實作。
+已提供獨立可用的初版 [knowledge/](knowledge/README.md)，尚未有跨真實供應商模型驗收。原型保留為回歸測試及設計證據，不為了整合而直接複製未驗證的實作。
 
-## 下一個交付
+## 目前交付及下一步
 
-1. 在 repo 建立獨立知識庫產品骨架（暫定 `knowledge/`），定義版本化 topic/method/claim/source/evidence 資料契約；把既有研究中具體做法、實作細節、優缺點、證據與限制轉為實際可用 corpus。
-2. 回收知識清單、證據完整性、公告 inventory/replay、範圍與版本記憶研究：在同一套 CLI/API 實作完整 list、search、get、版本實例及 coverage 測試；聚合出一個可安裝版本，而不是增加孤立原型。
-3. 封裝同一 API 的唯讀 MCP stdio adapter、提供 Codex/Claude Code 可複用設定範例及從 clone/pull 到查詢的操作指引；測試可用路徑。初版資料及工具可直接供使用者既有 Agent 使用，不需等 Runtime。
-4. M1 已有可用成品後，再回到 M2 整合 journal、checkpoint、adapter admission 與跨模型接手案例（原本的 M1 計畫），後續 M3、M4 維持原方向。
+**M1 alpha 2026-12-23：整合驗證。** [使用說明](knowledge/README.md)，[資料契約](knowledge/corpus.schema.json)，[固定驗收](knowledge/test_kb.py)，[實測](knowledge/TEST-RESULTS.md)。
+
+- 已完成初版 79 筆版本化 canonical JSONL（4 個 topic、18 種 method、19 筆 claim／evidence／source 各一組）；範圍明確標成 seed。Python 標準庫 SQLite v2，從確定版本重建，驗證索引完整性及資料版本；CLI 與七個唯讀 MCP 工具共用 core。
+- 固定 gold 的 18/18 方法與 19/19 證據可完整列舉、短 CJK exact alias、scope 過濾、跨 topic／變版游標拒絕、索引缺列拒絕。官方 Python MCP SDK 的最新實際本機測試通過；Codex CLI 配置可寫入並讀回隔離設定，不代表已讓真實 Codex 或 Claude 模型呼叫工具。
+- 尚待：大 corpus 的可擴展索引、實際外部來源增量匯入及歷史 revision 管理、同名異物與正負範圍更完整的查詢、獨立 holdout 排名評測、既有 Agent 真實查詢驗證。先讓使用者用現有 Coding Agent 試用，不要求換 Harness。
+- 下一步把研究新增資料走同一個 schema 驗證、Git 版本化、索引重建及證據比對；規模測試找出 O(n) 完整檢查及 Python 掃描成本，再以可驗證 manifest／詞彙索引取代，不能犧牲缺漏偵測。用 FEB-30 的 trajectory-first 設計作擴充驗收，不另開孤立原型。
+- M1 進入可用 beta、充分實測後，再進 M2 組合 runtime adapters 與既有原型。
 
 ## 日常研究與進度制度
 
-每次成果註明對應里程碑、產品介面或具體風險、驗收證據/限制、下一個可執行步驟。優先推進當前產品阻塞；新文獻或開源專案仍持續追蹤，但不是每項都建立新原型。研究成果連到對應里程碑及程式碼/測試；README 保存完整索引。進度狀態：未開始、進行中、原型驗證、整合驗證、真實驗收、blocked；驗收狀態依實際證據記錄。當前 M1：已有離線知識庫原型，尚未交付獨立可使用的知識庫；先完成資料契約、實際 corpus、CLI/MCP，再推 Runtime。
+每次成果註明對應里程碑、產品介面或具體風險、驗收證據/限制、下一個可執行步驟。優先推進當前產品阻塞；新文獻或開源專案仍持續追蹤，但不是每項都建立新原型。研究成果連到對應里程碑及程式碼/測試；README 保存完整索引。進度狀態：未開始、進行中、原型驗證、整合驗證、真實驗收、blocked；驗收狀態依實際證據記錄。當前 M1：alpha 整合驗證，初版可獨立執行；持續擴展真實知識及檢索規模、查詢語意、真實 Coding Agent 驗收，M2 尚未開始整合。

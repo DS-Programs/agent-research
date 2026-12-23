@@ -1,0 +1,452 @@
+"""Deterministic, read-only queries over an explicitly rebuilt JSONL corpus index."""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import sys
+import tempfile
+import unicodedata
+from contextlib import closing, contextmanager
+from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+HERE = Path(__file__).resolve().parent
+FORMAT = "knowledge-sqlite-v2"
+ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+STATUS = {"current", "experimental", "historical"}
+
+
+def json_text(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _pairs(pairs):
+    row = {}
+    for key, value in pairs:
+        if key in row:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        row[key] = value
+    return row
+
+
+def _bad_constant(value):
+    raise ValueError(f"non-JSON literal {value}")
+
+
+def _proper_string(value):
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("invalid Unicode surrogate") from exc
+
+
+def _format(value, kind):
+    if kind == "date":
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError("expected ISO calendar date")
+        date.fromisoformat(value)
+    elif kind == "date-time":
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})", value):
+            raise ValueError("expected date-time with UTC offset")
+        datetime.fromisoformat(value.replace("Z", "+00:00").replace("z", "+00:00"))
+    elif kind == "uri":
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username is not None:
+            raise ValueError("expected an HTTP(S) URL without embedded credentials")
+        _ = parts.port
+
+
+def _check(data, spec, path):
+    # This validator intentionally implements only the vocabulary used by our bundled schema.
+    def fail(message):
+        raise ValueError(f"{path}: {message}")
+    if "anyOf" in spec:
+        for branch in spec["anyOf"]:
+            try:
+                _check(data, branch, path)
+                return
+            except ValueError:
+                pass
+        fail("expected date or timezone-qualified date-time")
+    if "const" in spec and data != spec["const"]:
+        fail(f"expected {spec['const']!r}")
+    typ = spec.get("type")
+    if typ == "object":
+        if not isinstance(data, dict):
+            fail("expected object")
+        fields = spec["properties"]
+        missing = sorted(fields.keys() - data.keys())
+        extra = sorted(data.keys() - fields.keys())
+        if missing or extra:
+            fail(f"missing fields {missing}; unknown fields {extra}")
+        for key, value in data.items():
+            _check(value, fields[key], path + "." + key)
+    if typ == "array":
+        if not isinstance(data, list):
+            fail("expected array")
+        for i, value in enumerate(data):
+            _check(value, spec["items"], f"{path}[{i}]")
+        if spec.get("uniqueItems") and len(set(data)) != len(data):
+            fail("duplicate values")
+    if typ == "string":
+        if not isinstance(data, str):
+            fail("expected string")
+        try:
+            _proper_string(data)
+            if "format" in spec:
+                _format(data, spec["format"])
+        except ValueError as exc:
+            fail(str(exc))
+        if len(data) < spec.get("minLength", 0):
+            fail("empty string")
+        if "pattern" in spec and not re.search(spec["pattern"], data):
+            fail("invalid string format")
+        if "enum" in spec and data not in spec["enum"]:
+            fail(f"expected one of {spec['enum']}")
+
+
+def _read(path):
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise ValueError(f"cannot read corpus {path}: {exc}") from exc
+
+
+def _revision(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _validate(raw):
+    schema = json.loads((HERE / "corpus.schema.json").read_text(encoding="utf-8"))
+    specs = schema["$defs"]
+    records = {}
+    try:
+        lines = raw.decode("utf-8").split("\n")
+    except UnicodeDecodeError as exc:
+        raise ValueError("corpus is not UTF-8") from exc
+    if lines[-1] == "":
+        lines.pop()
+    for i, line in enumerate(lines, 1):
+        try:
+            row = json.loads(line, object_pairs_hook=_pairs, parse_constant=_bad_constant)
+            if not isinstance(row, dict) or not isinstance(row.get("record_type"), str) or row["record_type"] not in specs:
+                raise ValueError("missing or unknown record_type")
+            _check(row, specs[row["record_type"]], row["record_type"])
+            key = row["id"]
+            if not ID.fullmatch(key):
+                raise ValueError(f"invalid ID {key!r}")
+            if key in records:
+                raise ValueError(f"duplicate ID {key!r}")
+            records[key] = row
+        except (ValueError, RecursionError) as exc:
+            raise ValueError(f"line {i}: {exc}") from exc
+    if not records or not any(r["record_type"] == "topic" for r in records.values()):
+        raise ValueError("corpus must contain at least one topic")
+
+    def ref(owner, key, kind):
+        if key not in records or records[key]["record_type"] != kind:
+            raise ValueError(f"{owner['id']}: {key!r} is not an existing {kind} ID")
+        return records[key]
+
+    def link(owner, key, kind, reverse):
+        other = ref(owner, key, kind)
+        rev = other[reverse]
+        if (owner["id"] not in rev if isinstance(rev, list) else owner["id"] != rev):
+            raise ValueError(f"{owner['id']}: {key!r} does not link back via {reverse}")
+
+    for row in records.values():
+        kind = row["record_type"]
+        if kind == "method":
+            ref(row, row["topic_id"], "topic")
+            for key in row["claim_ids"]:
+                link(row, key, "claim", "method_id")
+        elif kind == "claim":
+            link(row, row["method_id"], "method", "claim_ids")
+            for key in row["evidence_ids"]:
+                link(row, key, "evidence", "claim_id")
+            for key in row["related_claim_ids"]:
+                if key == row["id"]:
+                    raise ValueError(f"{key}: self-related claim")
+                ref(row, key, "claim")  # Relationships between distinct claims may be directional.
+        elif kind == "evidence":
+            link(row, row["claim_id"], "claim", "evidence_ids")
+            ref(row, row["source_id"], "source")
+    return records
+
+
+def validate(corpus):
+    raw = _read(Path(corpus))
+    records = _validate(raw)
+    return _info(_revision(raw), records.values())
+
+
+def _info(revision, records):
+    counts = dict.fromkeys(["topic", "method", "source", "claim", "evidence"], 0)
+    for row in records:
+        counts[row["record_type"]] += 1
+    return {"revision": revision, "format": FORMAT, "counts": counts}
+
+
+def _index_digest(rows):
+    digest = hashlib.sha256()
+    for row in rows:  # Include lookup columns, not only the JSON payload.
+        digest.update(json_text(tuple(row)).encode("utf-8") + b"\n")
+    return digest.hexdigest()
+
+
+def build(corpus, db):
+    corpus, db = Path(corpus), Path(db)
+    if corpus.resolve() == db.resolve():
+        raise ValueError("corpus and DB must be different paths")
+    raw = _read(corpus)
+    records = _validate(raw)
+    rev = _revision(raw)
+    rows = sorted(
+        (r["id"], r["record_type"], r.get("topic_id"), json_text(r)) for r in records.values()
+    )
+    if not db.parent.is_dir():
+        raise ValueError(f"index directory not found: {db.parent}")
+    fd, temp = tempfile.mkstemp(prefix=f".{db.name}.", suffix=".tmp", dir=db.parent)
+    try:
+        os.close(fd)
+        with closing(sqlite3.connect(temp)) as conn, conn:
+            conn.executescript("""
+                CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE records (
+                    id TEXT PRIMARY KEY, kind TEXT NOT NULL, topic TEXT, body TEXT NOT NULL
+                );
+                CREATE INDEX lookup ON records(kind, topic, id);
+            """)
+            conn.executemany("INSERT INTO meta VALUES(?, ?)", [
+                ("revision", rev), ("format", FORMAT), ("row_count", str(len(rows))),
+                ("records_digest", _index_digest(rows)),
+            ])
+            conn.executemany("INSERT INTO records VALUES(?, ?, ?, ?)", rows)
+        if _revision(_read(corpus)) != rev:
+            raise ValueError("corpus changed during index build; retry")
+        os.replace(temp, db)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+    return _info(rev, records.values())
+
+
+def _normal(value):
+    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+def _limit(value):
+    if type(value) is not int or not 1 <= value <= 100:
+        raise ValueError("limit must be an integer between 1 and 100")
+
+
+def _token(data):
+    return base64.urlsafe_b64encode(json_text(data).encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def _untoken(value):
+    try:
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,8192}", value):
+            raise ValueError("invalid cursor characters")
+        result = json.loads(base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True))
+        if not isinstance(result, dict) or _token(result) != value:
+            raise ValueError("invalid cursor encoding")
+        return result
+    except (ValueError, RecursionError, UnicodeError) as exc:
+        raise ValueError("invalid cursor") from exc
+
+
+class KnowledgeDB:
+    """Existing derived index. Requires the canonical corpus and never builds on read."""
+
+    def __init__(self, corpus: Path, db: Path):
+        self.corpus = Path(corpus)
+        self.db = Path(db)
+        with self._open():
+            pass
+
+    @contextmanager
+    def _open(self, expected_revision=None):
+        rev = _revision(_read(self.corpus))
+        if expected_revision is not None and expected_revision != rev:
+            raise ValueError("requested revision does not match the current corpus snapshot")
+        if not self.db.is_file():
+            raise ValueError(f"index missing: {self.db}; run build")
+        try:
+            # Named read-only file, pinned sqlite transaction to avoid mixed-query snapshots.
+            with closing(sqlite3.connect(self.db.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+                conn.execute("PRAGMA query_only=ON")
+                conn.execute("BEGIN")
+                meta = dict(conn.execute("SELECT key, value FROM meta"))
+                if meta.get("format") != FORMAT:
+                    raise ValueError("unsupported index format; run build")
+                if meta.get("revision") != rev:
+                    raise ValueError("index is stale; run build")
+                count, = conn.execute("SELECT count(*) FROM records").fetchone()
+                rows = conn.execute("SELECT id, kind, topic, body FROM records ORDER BY id")
+                if str(count) != meta.get("row_count") or _index_digest(rows) != meta.get("records_digest"):
+                    raise ValueError("index records do not match the built snapshot; run build")
+                if not conn.execute("SELECT 1 FROM records WHERE kind='topic' LIMIT 1").fetchone():
+                    raise ValueError("index has no topics; run build")
+                yield conn, rev
+        except sqlite3.Error as exc:
+            raise ValueError(f"cannot read index: {exc}; run build") from exc
+
+    @staticmethod
+    def _rows(conn, kind, topic=None):
+        sql, params = "SELECT body FROM records WHERE kind=?", [kind]
+        if topic is not None:
+            sql += " AND topic=?"
+            params.append(topic)
+        return [json.loads(body) for (body,) in conn.execute(sql + " ORDER BY id", params)]
+
+    @staticmethod
+    def _get(conn, key, kind):
+        if not isinstance(key, str):
+            raise ValueError(f"expected {kind} ID string")
+        result = conn.execute("SELECT body FROM records WHERE id=? AND kind=?", (key, kind)).fetchone()
+        if result is None:
+            raise KeyError(f"unknown {kind} {key!r}")
+        return json.loads(result[0])
+
+    @staticmethod
+    def _page(items, total, rev, **fields):
+        return {"items": items, "total": total, "returned": len(items), "revision": rev, **fields}
+
+    def info(self):
+        with self._open() as (conn, rev):
+            data = _info(rev, ())
+            data["counts"].update(dict(conn.execute("SELECT kind, count(*) FROM records GROUP BY kind")))
+            return data
+
+    def list_topics(self):
+        with self._open() as (conn, rev):
+            rows = self._rows(conn, "topic")
+            return self._page(rows, len(rows), rev)
+
+    def list_methods(self, topic, limit=20, cursor=None, scope=None, status=None):
+        _limit(limit)
+        if scope is not None and (not isinstance(scope, str) or not _normal(scope)):
+            raise ValueError("scope filter must be a non-empty string")
+        if status is not None and (not isinstance(status, str) or status not in STATUS):
+            raise ValueError("invalid method status")
+        scope = _normal(scope) if scope is not None else None
+        with self._open() as (conn, rev):
+            owner = self._get(conn, topic, "topic")
+            rows = [
+                row for row in self._rows(conn, "method", topic)
+                if (scope is None or scope in map(_normal, row["scope"]))
+                and (status is None or status == row["status"])
+            ]
+            bound = {"revision": rev, "topic": topic, "scope": scope, "status": status}
+            offset = 0
+            if cursor is not None:
+                data = _untoken(cursor)
+                anchor = data.pop("after", None)
+                if data != bound:
+                    raise ValueError("cursor does not match corpus revision, topic or filters")
+                ids = [record["id"] for record in rows]
+                if anchor not in ids or anchor == ids[-1]:
+                    raise ValueError("cursor anchor is not a valid continuation")
+                offset = ids.index(anchor) + 1
+            page = rows[offset : offset + limit]
+            continuation = _token({**bound, "after": page[-1]["id"]}) if offset + len(page) < len(rows) else None
+            return self._page(
+                page, len(rows), rev, topic=topic, coverage=owner["coverage"],
+                coverage_note=owner["coverage_note"], scope=scope, status=status, next_cursor=continuation,
+            )
+
+    def search(self, query, topic=None, limit=10):
+        _limit(limit)
+        if not isinstance(query, str) or not _normal(query):
+            raise ValueError("search query must be a non-empty string")
+        q = _normal(query)
+        words = re.findall(r"[^\W_]+", q) or [q]
+        with self._open() as (conn, rev):
+            owner = self._get(conn, topic, "topic") if topic is not None else None
+            selected = []
+            for row in self._rows(conn, "method", topic):
+                exact = q in {_normal(row["title"]), _normal(row["id"]), *map(_normal, row["aliases"])}
+                fields = [
+                    (8, [row["title"], row["id"], *row["aliases"]]),
+                    (4, [row["summary"], *row["scope"]]),
+                    (1, [*row["implementation"], *row["tradeoffs"]["pros"], *row["tradeoffs"]["cons"]]),
+                ]
+                score = 0
+                matched = set()
+                for weight, values in fields:
+                    normalized = [_normal(value) for value in values]
+                    matches = {word for word in words if any(word in value for value in normalized)}
+                    score += weight * (len(matches) + 2 * any(q in value for value in normalized))
+                    matched.update(matches)
+                if score or exact:
+                    selected.append((exact, len(matched), score, row))
+            selected.sort(key=lambda result: (-result[0], -result[1], -result[2], result[3]["id"]))
+            topics = self._rows(conn, "topic") if owner is None else [owner]
+            coverage = {t["id"]: {"coverage": t["coverage"], "coverage_note": t["coverage_note"]} for t in topics}
+            return self._page(
+                [row for _, _, _, row in selected[:limit]], len(selected), rev,
+                topic=topic, query=query, coverage=coverage, ranked=True,
+            )
+
+    def get_method(self, id, revision=None):
+        with self._open(revision) as (conn, rev):
+            return {**self._get(conn, id, "method"), "revision": rev}
+
+    def get_claim(self, id, revision=None):
+        with self._open(revision) as (conn, rev):
+            return {**self._get(conn, id, "claim"), "revision": rev}
+
+    def get_evidence(self, id, revision=None):
+        with self._open(revision) as (conn, rev):
+            evidence = self._get(conn, id, "evidence")
+            return {**evidence, "source": self._get(conn, evidence["source_id"], "source"), "revision": rev}
+
+
+def main(argv=None):
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--corpus", type=Path, default=HERE / "corpus.jsonl")
+    cli.add_argument("--db", type=Path, default=HERE / "index.sqlite")
+    sub = cli.add_subparsers(dest="command", required=True)
+    for command in ("build", "validate", "info", "list-topics"):
+        sub.add_parser(command)
+    list_methods = sub.add_parser("list-methods")
+    list_methods.add_argument("topic")
+    list_methods.add_argument("--limit", type=int, default=20)
+    list_methods.add_argument("--cursor")
+    list_methods.add_argument("--scope")
+    list_methods.add_argument("--status", choices=sorted(STATUS))
+    search = sub.add_parser("search")
+    search.add_argument("query")
+    search.add_argument("--topic")
+    search.add_argument("--limit", type=int, default=10)
+    for command in ("get-method", "get-evidence", "get-claim"):
+        getter = sub.add_parser(command)
+        getter.add_argument("id")
+        getter.add_argument("--revision", help="required corpus revision from a prior response")
+    args = cli.parse_args(argv)
+    options = vars(args).copy()
+    for key in ("command", "corpus", "db"):
+        options.pop(key)
+    try:
+        if args.command == "build":
+            result = build(args.corpus, args.db)
+        elif args.command == "validate":
+            result = validate(args.corpus)
+        else:
+            db = KnowledgeDB(args.corpus, args.db)
+            result = getattr(db, args.command.replace("-", "_"))(**options)
+        print(json_text(result))
+    except (ValueError, KeyError, OSError, sqlite3.Error) as exc:
+        print(f"kb: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
