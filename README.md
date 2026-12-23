@@ -4,7 +4,7 @@
 
 ## 產品規劃
 
-- [Agent Runtime 產品路線圖](ROADMAP.md)：整合架構、原型回收、里程碑、驗收條件與目前優先工作。現階段 M1 尚未完成整合；離線實驗不等於產品驗收。
+- [Agent Runtime 產品路線圖](ROADMAP.md)：整合架構、原型回收、里程碑、驗收條件與目前優先工作。**M1 第一優先：獨立共用知識庫**，先供 Codex、Claude Code 等現有 Agent 透過 CLI/MCP 使用；自有 Runtime 為 M2。現階段仍是原型，尚未交付可用產品。
 
 ## 成果索引
 

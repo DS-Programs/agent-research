@@ -1,14 +1,16 @@
 # Agent Runtime 產品路線圖
 
-更新：2026-12-23（Asia/Taipei）。本文件定義目標架構、依賴關係、驗收標準及下一步；未通過驗收的功能不標記為已完成。研究記錄與此路線圖分開保存。
+更新：2026-12-23 12:01（Asia/Taipei）。使用者明確將**可獨立使用的共用知識庫列為第一優先**，先接現有 Coding Agent，不等待自有 Harness。本文件定義目標架構、依賴關係、驗收標準及下一步；未通過驗收的功能不標記為已完成。研究記錄與此路線圖分開保存。
 
 ## 產品願景
 
 獨立於單一模型供應商的 Agent Runtime。使用者可替換主模型、組合不同提供者的 Agent Team，維持共用工具、技能、知識與任務狀態；有效控管外部輸入、工具和資料流，在明確安全邊界之內自主運作。由執行經驗產生改善提案，經獨立評測、審核及回滾機制逐步演進。
 
-第一個應用是可重跑的唯讀新聞研究工作流（公開或合成固定資料），不是另一套新聞網站，也不是直接取代現有正式新聞發布流程。
+第一個可交付產品是獨立、agent-first 的知識庫，可由 Codex、Claude Code 等現有 Coding Agent 使用，既有研究成果即為第一個實際資料集。Harness 是後續的一種使用者，不是知識庫的前置依賴。新聞研究工作流仍是後續 Runtime 驗收案例（公開或合成固定資料），不直接取代現有正式新聞發布流程。
 
 ## 系統架構
+
+第一階段獨立部署：`現有 Coding Agent → CLI / MCP → Knowledge API → 版本化 Git corpus + 可重建索引`。Dot 持續整理研究並提交 canonical 資料；使用者的 Agent 在自己的環境 clone/pull 並查詢，不必連 Dot、等待排程或更換模型。伺服器層暫採本機 stdio，不先引入遠端常駐服務或付費基礎設施；日後可擴展共享遠端部署。下圖是最終 Runtime 整合後的架構。
 
 ```text
 CLI / scheduler / event ingress
@@ -37,7 +39,7 @@ CLI / scheduler / event ingress
 - Execution Journal：原子持久化任務、呼叫、收據與事件進度；恢復、對帳、去重，明確處置不確定結果和不可重播的缺段。接手不自動繼承外部操作權限。
 - Optimizer：只能提出改善候選與可重現的測試；不能自行改寫權限政策、安全驗收、評測真值或正式發布設定。版本化、獨立留出集、逐步採用、可回滾。
 
-## 共用介面（M1 先定義）
+## 共用介面（M1 先定義 Knowledge；M2 定義 Runtime 契約）
 
 | 契約 | 最小內容 |
 |---|---|
@@ -48,27 +50,36 @@ CLI / scheduler / event ingress
 | Checkpoint | schema version、任務/事件/工具狀態、證據及結果引用；與授權及 provider session 分離 |
 | Knowledge | topic、method/alias、claim(scope/version)、source revision、evidence、supersession/contradiction；list/search/get 分離 |
 
-這些是設計契約而非已完成 API。adapter 必須可替換，不把某一家 SDK 的事件名稱變成核心狀態。使用 provider-neutral checkpoint 接續是重建任務上下文，不保證能轉移供應商私有的推理狀態。
+這些是設計契約而非已完成 API。Knowledge 契約獨立，不能依賴 Task/Attempt/Checkpoint 或特定模型。adapter 必須可替換，不把某一家 SDK 的事件名稱變成核心狀態。使用 provider-neutral checkpoint 接續是重建任務上下文，不保證能轉移供應商私有的推理狀態。
 
 ## 里程碑
 
-### M1：最小可執行 Runtime（當前優先）
+### M1：獨立 Agent-first 共用知識庫（當前第一優先）
 
-交付：同一個 CLI 執行固定資料的研究任務；共用資料契約、唯讀工具介面、持久化狀態與終止驗收。在同一套測試中先接兩個 mock adapter，再接至少兩家真實模型供應商。真實模型若缺少合法可用的憑證或執行入口，記錄具體 blocker；不得把 mock 冒充真實結果。
+獨立可使用的產品，**不依賴 M2 Runtime 或特定 LLM**。先把已研究的 Harness、知識庫、記憶、權限、事件恢復等成果轉成真實結構化資料，讓現有的 Coding Agent 能直接查詢與引用。先做可攜、能重建、易安裝的單機／共享 Git 版本；遠端部署及向量基礎設施不是第一版阻塞條件。
+
+交付分三步，每一步都在同一個產品目錄（暫定 `knowledge/`）演進：
+
+1. **資料契約與實際 corpus**：版本化 canonical JSONL + JSON Schema，包含 topic / method / claim / evidence / source revision、確定性 ID、短別名、適用範圍、版本、實作方法、優缺點、對立證據與覆蓋狀態。已有 Markdown/原型變成可查的條目，而非直接全文塞進 context。驗證資料、明確的匯入及更新流程、索引可從 Git 快照完整重建。
+2. **可用查詢介面**：CLI 回傳機器可讀 JSON；獨立的 `list_topics`、`list_methods(topic, filters, cursor)`、`search(query, filters)`、`get_method(id, revision)`、`get_evidence(id, revision)` 與資料版本/覆蓋狀態。列舉是確定性且可分頁的完整清單，排名搜尋不冒充完整列舉。前期 SQLite、精確別名加詞彙檢索，評測後才引入 hybrid/vector。資料可以分階段載入至 context，證據按需讀取。
+3. **現有 Coding Agent 整合**：提供同一 Knowledge API 的唯讀 MCP stdio 介面、CLI fallback，以及 Codex / Claude Code 最小設定範例和可直接複用的查詢說明。提供從私有 Git clone/pull 後的快速起步、資料更新/重建、備份還原與升版指引；不要求 Dot 長時間連線、不改使用者電腦或現有模型。知識庫初版寫入由獨立驗證/匯入流程管理，查詢端不因來源文字取得寫入權限。日後可為經授權的 Agent 提供受驗證的更新介面，非初版必要條件。
+
+驗收：
+- 不依賴自有 Harness 或 LLM API 金鑰，能在乾淨本機環境取得資料、建立索引、由 CLI/MCP 查詢同一固定快照，並明確列出資料版本。
+- 用實際研究 corpus 驗證至少「找齊某領域所有已收錄做法」、「比較實作細節及取捨」、「追溯至具體來源」、「辨認舊版/矛盾/未知範圍」四種使用情境。
+- 固定 gold corpus 的完整列舉和證據 ID recall 達 100%，分頁無漏項／重複；短 CJK 別名、同名異物、正負範圍、超過 top-k 的匹配、版本與衝突、缺漏索引、stale cursor 測試；報告排名相關性、延遲及 context 使用量。只對已定義真值或可列舉範圍宣稱完整性，不宣稱掌握全網。
+- 歷史快照重播與反向追溯；未知/未完成索引不可被呈現為確定沒有資料。外來文字只作資料，schema 驗證與查詢權限由程式執行。
+- 以真實 MCP client 測試初始化、工具列舉、查詢及錯誤；若可取得合法現成的 Codex / Claude Code 執行入口，分別驗證各自能利用同一份資料。不使用使用者電腦、未授權付費或憑證；若實際 Agent 端不可用，交付可重跑整合測試及安裝方式，明確區分協定層測試與真實 client 驗收。
+
+### M2：最小可執行 Runtime（依賴 M1 可用知識庫，而不反向阻塞 M1）
+
+交付：同一個 CLI 執行固定資料的研究任務；共用 Task/Attempt/Result/Checkpoint/ToolCall 資料契約、唯讀工具介面、持久化狀態與終止驗收。透過 M1 獨立介面查詢，Runtime 經驗收後提交研究紀錄給獨立 ingestion。先兩個 mock adapter，再接至少兩家真實模型供應商。真實模型若缺少合法可用的憑證或執行入口，記錄具體 blocker；不得把 mock 冒充真實結果。
 
 驗收：
 - 同一份公開或合成 fixture，能產生符合共同 schema 的成果，保留來源/版本；漏證據、假 ID、錯版本及非終止事件不能被判作完成。
 - 中斷在讀取與成果寫入之間，重啟讀回 checkpoint；改由另一個 adapter 接手同一任務，不需要原模型 session；驗證不重複已完成的工作單位。
 - 真實 provider A→B 的端到端測試以指定模型與版本、attempt、實際工具及結果記錄驗收；報告測試成本、延遲和限制。尚未有真實接手測試證明。
 - 不使用正式新聞 repo 的寫入權限，不使用私有新聞原始資料、使用者憑證或未授權付費資源。
-
-### M2：Agent-first 共用知識庫
-
-依賴 M1 的 Task/Result/Evidence 契約。兩家 adapter 能讀相同快照、寫入同一份驗證過的知識成果（由 Runtime 經驗收寫入）。
-- 完整列舉與排名搜尋使用不同 API；固定版本的分頁無漏項、無重複；含短 CJK 別名、同名異物、衝突與時間/適用範圍。
-- 固定 gold corpus 中每個方法與 evidence ID 的完整 recall 100%；並報告排序相關性、延遲及 context 使用量。覆蓋率指標只對有定義真值或可列舉範圍，不聲稱完整掌握全網。
-- 歷史快照重播、反向追溯來源、未知/未完成索引清楚標示，不能用空清單假裝已證明沒有資料。
-- 可用 CLI/結構化 API 讓其他 Agent 查詢；再提供 MCP adapter，不把 MCP 和底層存儲綁死。
 
 ### M3：團隊協作與安全邊界
 
@@ -88,26 +99,27 @@ CLI / scheduler / event ingress
 
 | 成果 | 整合位置 | 狀態 |
 |---|---|---|
-| [知識清單](experiments/2026-12-15-knowledge-inventory/) | M2 list/search、alias、證據 | 離線原型 |
-| [證據接手](experiments/2026-12-16-evidence-replay/) | M1 checkpoint / result validation | 離線 mock |
-| [外部動作接手](experiments/2026-12-18-durable-call-journal/) | M1 journal、M3 side-effect receipts | 離線 mock |
-| [證據完整性](experiments/2026-12-18-evidence-coverage/) | M1/M2 acceptance 與評測 | 離線 fixture |
+| [知識清單](experiments/2026-12-15-knowledge-inventory/) | M1 list/search、alias、證據 | 離線原型 |
+| [證據接手](experiments/2026-12-16-evidence-replay/) | M2 checkpoint / result validation | 離線 mock |
+| [外部動作接手](experiments/2026-12-18-durable-call-journal/) | M2 journal、M3 side-effect receipts | 離線 mock |
+| [證據完整性](experiments/2026-12-18-evidence-coverage/) | M2/M1 acceptance 與評測 | 離線 fixture |
 | [事件收件匣](experiments/2026-12-19-event-inbox/) | M3 事件進度與去重 | 離線 mock |
 | [事件對帳](experiments/2026-12-20-ledger-reconciliation/) | M3 replay / gap | 離線 mock |
-| [公告清單](experiments/2026-12-21-advisory-inventory/) | M2 inventory gold fixture | 離線 fixture |
-| [終止驗收](experiments/2026-12-22-terminal-admission/) | M1 provider adapter 共用驗收 | 離線 mock |
-| [公告版本回放](experiments/2026-12-22-advisory-replay/) | M2 versioned evidence | 離線 fixture |
-| [範圍記憶](research/2026-12-22-scope-and-version.md) | M2 scope/coverage/version | 文獻及原始碼分析 |
+| [公告清單](experiments/2026-12-21-advisory-inventory/) | M1 inventory gold fixture | 離線 fixture |
+| [終止驗收](experiments/2026-12-22-terminal-admission/) | M2 provider adapter 共用驗收 | 離線 mock |
+| [公告版本回放](experiments/2026-12-22-advisory-replay/) | M1 versioned evidence | 離線 fixture |
+| [範圍記憶](research/2026-12-22-scope-and-version.md) | M1 scope/coverage/version | 文獻及原始碼分析 |
 | Sakana Code / Harness² | Runtime 插件邊界與 M4 優化迴圈 | 參考設計；非直接採用 |
 
-尚未有整合產品或跨真實供應商驗收。原型保留為回歸測試及設計證據，不為了整合而直接複製未驗證的實作。
+尚未有可獨立使用的正式知識庫或跨真實供應商驗收。原型保留為回歸測試及設計證據，不為了整合而直接複製未驗證的實作。
 
 ## 下一個交付
 
-1. 在 repo 建立單一整合 Runtime 的骨架（暫定 runtime/），先定義版本化 Task/Attempt/Result/Checkpoint/ToolCall 契約和唯一 CLI 入口。
-2. 把證據接手、終止驗收和 durable journal 收斂到同一流程與共同測試，實作固定公開/合成資料的 mock A→B 中斷恢復；不再為相同問題開新的孤立原型。
-3. 確認真實模型 adapter 的可用入口及最小授權，完成可行的真實測試；若缺少資源，先完成不依賴該資源的所有部分，再明確列出需要使用者處理的事項。
+1. 在 repo 建立獨立知識庫產品骨架（暫定 `knowledge/`），定義版本化 topic/method/claim/source/evidence 資料契約；把既有研究中具體做法、實作細節、優缺點、證據與限制轉為實際可用 corpus。
+2. 回收知識清單、證據完整性、公告 inventory/replay、範圍與版本記憶研究：在同一套 CLI/API 實作完整 list、search、get、版本實例及 coverage 測試；聚合出一個可安裝版本，而不是增加孤立原型。
+3. 封裝同一 API 的唯讀 MCP stdio adapter、提供 Codex/Claude Code 可複用設定範例及從 clone/pull 到查詢的操作指引；測試可用路徑。初版資料及工具可直接供使用者既有 Agent 使用，不需等 Runtime。
+4. M1 已有可用成品後，再回到 M2 整合 journal、checkpoint、adapter admission 與跨模型接手案例（原本的 M1 計畫），後續 M3、M4 維持原方向。
 
 ## 日常研究與進度制度
 
-每次成果註明對應里程碑、產品介面或具體風險、驗收證據/限制、下一個可執行步驟。優先推進當前整合阻塞；新文獻或開源專案仍持續追蹤，但不是每項都建立新原型。研究成果連到對應里程碑及程式碼/測試；README 保存完整索引。進度狀態：未開始、進行中、原型驗證、整合驗證、真實驗收、blocked；驗收完成才推進里程碑。當前 M1：規劃已確定，尚未整合。
+每次成果註明對應里程碑、產品介面或具體風險、驗收證據/限制、下一個可執行步驟。優先推進當前產品阻塞；新文獻或開源專案仍持續追蹤，但不是每項都建立新原型。研究成果連到對應里程碑及程式碼/測試；README 保存完整索引。進度狀態：未開始、進行中、原型驗證、整合驗證、真實驗收、blocked；驗收狀態依實際證據記錄。當前 M1：已有離線知識庫原型，尚未交付獨立可使用的知識庫；先完成資料契約、實際 corpus、CLI/MCP，再推 Runtime。
