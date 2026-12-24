@@ -178,6 +178,8 @@ class RealCoreErrorTest(unittest.TestCase):
     def test_real_argument_errors(self):
         self.assert_tool_error(self.call("list_methods", topic="topic-retrieval", limit=101),
                                "limit must be an integer between 1 and 100")
+        self.assert_tool_error(self.call("get_method", id="method-repeatmem", revision="abc"),
+                               "64-character lowercase hexadecimal digest")
         self.assert_tool_error(self.call("list_methods", topic="topic-retrieval", status="active"),
                                "status must be one of: current, experimental, historical")
         self.assert_tool_error(self.call("project_evidence", method_ids=[], revision=self.revision),
@@ -189,8 +191,15 @@ class RealCoreErrorTest(unittest.TestCase):
         self.assertNotIn("/private/path", str(res))
 
     def test_real_search_scope(self):
+        # Fixed historical data plus a synthetic claim-only term. These
+        # assertions must not depend on which terms the live corpus adds.
+        fixture = ROOT / "fixtures" / "alpha-2026-12-23.jsonl"
+        rows = [json.loads(line) for line in fixture.read_text(encoding="utf-8").splitlines()]
+        next(r for r in rows if r["id"] == "claim-repeatmem-code")["text"] += " LatestVersion"
+        self.corpus.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+        build(self.corpus, self.index)
         for q in ("LatestVersion", "2612.34253"):
-            # These are known claim/source terms. Zero method hits is not a negative corpus answer.
+            # Claim/source terms are not in the method-only search scope.
             out = self.call("search", query=q)["result"]
             self.assertFalse(out["isError"])
             page = out["structuredContent"]

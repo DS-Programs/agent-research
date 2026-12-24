@@ -14,12 +14,12 @@ ROOT = Path(__file__).resolve().parent
 CORPUS = ROOT / "corpus.jsonl"
 ALPHA = ROOT / "fixtures/alpha-2026-12-23.jsonl"
 ALPHA_REV = "04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c"
-GROWTH_REV = "bfbf5aeb1bcffdf0f6703ca7d974113f5f9977e9ed86c0f2278304e8293cc4cc"
+GROWTH_REV = "bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f"
 # Approved changes to the immutable alpha records in review #1.
 REVIEWED_ALPHA_IDS = {
     "source-ir-benchmark", "claim-ir-benchmark", "evidence-ir-benchmark",
     "method-mcp-broker", "source-mcp-broker", "claim-mcp-broker", "evidence-mcp-broker",
-    "evidence-repeatmem-code", "source-sakana-loop", "claim-sakana-loop", "evidence-sakana-loop",
+    "claim-repeatmem-code", "evidence-repeatmem-code", "source-sakana-loop", "claim-sakana-loop", "evidence-sakana-loop",
 }
 EXPECTED_NEW_PATHS = {
     ("method-plasmod-dual-plane","claim-plasmod-paper","evidence-plasmod-paper","source-plasmod-paper"),
@@ -111,6 +111,13 @@ class GrowthAcceptance(unittest.TestCase):
         self.assertEqual(current["claim-ir-benchmark"]["version"], "arxiv-2104-08663v4")
         self.assertIn("a30709fdac939d8bdf5f2c64cfb6f486c81b7141", current["source-sakana-loop"]["revision"])
         self.assertIn("a30709fdac939d8bdf5f2c64cfb6f486c81b7141", current["source-sakana-loop"]["url"])
+        self.assertEqual(current["claim-sakana-loop"]["version"], "git-a30709fdac939d8bdf5f2c64cfb6f486c81b7141")
+        self.assertIn("sdk/go/README.md", current["evidence-sakana-loop"]["locator"])
+        self.assertIn("an absent cache triggers extraction", current["claim-repeatmem-code"]["text"])
+        self.assertIn("Model-call failure or exhausted extraction-schema retries", current["claim-repeatmem-code"]["text"])
+        self.assertNotIn("missing cache may appear empty", current["claim-repeatmem-code"]["text"])
+        self.assertIn("319-338,552", current["evidence-repeatmem-code"]["locator"])
+
         self.assertTrue(current["evidence-mcp-broker"]["locator"].startswith("Data Types > Tool"))
         self.assertIn("must treat these as untrusted", current["claim-mcp-broker"]["text"])
 

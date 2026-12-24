@@ -20,6 +20,8 @@ python3 kb.py info
 
 後續更新：從 repo 根目錄 `git pull --ff-only` → `cd knowledge` → `python3 kb.py validate && python3 kb.py build`。失敗的驗證不會用部分資料取代原索引；舊索引不符合目前 corpus 或索引格式時查詢會明確失敗。v3 索引格式不相容 v2，更新後必須重新 build。若要重播舊資料，在另一個 checkout 使用相應 Git SHA 並重建，不要把不同版本混用。刪除本機 SQLite 後可以從 Git 同一版本重建。建議升版後重啟 MCP server。未實作遠端寫入、背景同步或歷史版本一次跨庫查詢。
 
+**舊 CRLF checkout 遷移（只做一次）：** 早於加入 `.gitattributes` 建立、且設有 `core.autocrlf=true` 的 clone，即使 pull 完後 Git status 顯示乾淨，未改動的歷史 fixture 仍可能保留 CRLF。於 repo 根目錄執行 `git ls-files --eol knowledge/fixtures`；如果看到 `w/crlf`，先用 `git status --short -- knowledge/fixtures` 確認沒有 staged/unstaged 修改，有個人修改先另行備份，切勿直接覆寫。將確認乾淨的 `knowledge/fixtures/alpha-2026-12-23.jsonl` 移到 repo 外的備份位置，再執行 `git checkout -- knowledge/fixtures/alpha-2026-12-23.jsonl` 重新 checkout。再確認 `w/lf`、驗證歷史 fixture 的 SHA256 與 TEST-RESULTS.md 的固定歷史 revision 一致；確認後可移除備份。不得直接覆寫個人修改，不必修改全域 Git 設定。
+
 ## 2. CLI：用 JSON 查詢
 
 ```sh
@@ -35,7 +37,7 @@ python3 kb.py project-evidence --revision "$REVISION" method-cjk-alias method-re
 
 - `list-methods` 是**完整列舉**，不是相似度排名。依穩定 ID 排序；回傳 `total`、`returned`、`next_cursor`、`revision`、`coverage`。將游標原樣傳回 `--cursor` 直到為 null；不可跨 topic、filter 或 corpus revision 使用。
 - `--scope 'PostgreSQL transaction isolation'` 是正向精確 label（NFKC/casefold）；`--status current|experimental|historical`。未知 coverage/空結果不等於「沒有其他做法」。尚未支援一般 Boolean/否定範圍運算。
-- `search` 只搜尋 method records 的確定性詞彙排名（不搜尋 claim、evidence 或 source），包括全形字元與短 CJK 別名；回傳 search_scope=method_records_only，0 筆不能表示知識庫沒有該詞；可指定 `--topic`，不宣稱完整搜尋。尚不是 BM25、向量、語意搜尋。
+- `search` 只搜尋 method records 的確定性詞彙排名（不搜尋 claim、evidence 或 source），包括全形字元、短 CJK 別名及混合查詢中的 C++、C#、R&D 等符號別名（依空白分段保留，單一 ASCII 字元只比對詞界）；回傳 search_scope=method_records_only，0 筆不能表示知識庫沒有該詞；可指定 `--topic`，不宣稱完整搜尋。尚不是 BM25、向量、語意搜尋。
 - 用 `get-method` 取得實作與取捨，再讀 `claim_ids` 的 `get-claim`，最後按 `evidence_ids` 的 `get-evidence` 取得 source 的 URL、locator、revision 及限定範圍。三個 getter 可傳 `--revision <上述 corpus SHA256>`，避免在重建後混用版本。Getter 回傳頂層 corpus revision 與 evidence 內 source revision，二者語意不同。錯誤時 exit 非零，不以空陣列掩蓋錯誤。
 - 限制：list/search 1–100 筆，每頁現在仍包含方法的完整摘要與實作欄位；大型 corpus 下一步提供更小的方法列舉投影及 SQL 分頁。
 

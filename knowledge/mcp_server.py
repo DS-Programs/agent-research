@@ -65,10 +65,10 @@ def arguments(value, spec):
     for key, val in value.items():
         rule = schema[key]
         if rule["type"] == "string":
+            if "pattern" in rule and (not isinstance(val, str) or not re.fullmatch(rule["pattern"], val)):
+                raise ValueError(f"{key} must be a 64-character lowercase hexadecimal digest")
             if not isinstance(val, str) or not val.strip() or not rule["minLength"] <= len(val) <= rule["maxLength"]:
                 raise ValueError(f"{key} must be a non-blank string of {rule['minLength']}–{rule['maxLength']} characters")
-            if "pattern" in rule and not re.fullmatch(rule["pattern"], val):
-                raise ValueError(f"{key} must be a 64-character lowercase hexadecimal digest")
             if "enum" in rule and val not in rule["enum"]:
                 raise ValueError(f"{key} must be one of: {', '.join(rule['enum'])}")
         elif rule["type"] == "array":

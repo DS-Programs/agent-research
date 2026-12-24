@@ -115,9 +115,9 @@ CLI / scheduler / event ingress
 
 ## 目前交付及下一步
 
-**M1 alpha 2026-12-24：新增批次證據查詢及擴充語料。** [使用說明](knowledge/README.md)，[資料契約](knowledge/corpus.schema.json)，[固定驗收](knowledge/test_kb.py)，[實測](knowledge/TEST-RESULTS.md)。
+**M1 alpha 2026-12-25：批次證據查詢、擴充語料及兩輪 code review 修正。** [使用說明](knowledge/README.md)，[資料契約](knowledge/corpus.schema.json)，[固定驗收](knowledge/test_kb.py)，[實測](knowledge/TEST-RESULTS.md)。
 
-- 已完成 105 筆版本化 canonical JSONL（4 個 topic、22 種 method、26 筆 claim、27 筆 evidence、26 筆 source）；範圍明確標成 seed。Python 標準庫 SQLite v2，從確定版本重建，驗證索引完整性及資料版本；CLI 與八個唯讀 MCP 工具共用 core。
+- 已完成 105 筆版本化 canonical JSONL（4 個 topic、22 種 method、26 筆 claim、27 筆 evidence、26 筆 source）；範圍明確標成 seed。Python 標準庫 SQLite v3（2026-12-25 review，舊 v2 必須重建），從確定版本重建，驗證索引完整性及資料版本；CLI 與八個唯讀 MCP 工具共用 core。
 - 固定 gold 的 18/18 方法與 19/19 證據可完整列舉、短 CJK exact alias、scope 過濾、跨 topic／變版游標拒絕、索引缺列拒絕。官方 Python MCP SDK 的最新實際本機測試通過；Codex CLI 配置可寫入並讀回隔離設定，不代表已讓真實 Codex 或 Claude 模型呼叫工具。
 - 新增：`project_evidence` 以確定版本、明確方法 ID 批次查詢完整證據路徑並接受上限約束；不把 ranking 當列舉。舊 alpha 固定驗收與新 corpus 分別測試；詳見 [測試結果](knowledge/TEST-RESULTS.md)。Plasmod 原始碼與其文件的限制、Iceberg 保留快照、W3C provenance 排序及 citation verification 研究已轉為同一 corpus 的獨立證據鏈。
 - 尚待：大 corpus 的可擴展索引、實際外部來源增量匯入及歷史 revision 管理、同名異物與正負範圍更完整的查詢、獨立 holdout 排名評測、既有 Agent 真實查詢驗證。先讓使用者用現有 Coding Agent 試用，不要求換 Harness。

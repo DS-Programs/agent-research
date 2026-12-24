@@ -64,22 +64,39 @@ class ReviewedContract(unittest.TestCase):
         validate(self.variant("valid.jsonl", "url", "https://example.org/path%20name"))
 
     def test_punctuation_and_search_scope_f10_f19(self):
-        for q in ("C++", "C#", "R&D", "LatestVersion", "2612.34253"):
+        # Pin this lexical regression to the immutable fixture, not the
+        # expanding canonical corpus. The synthetic claim marker must be
+        # excluded from method-only search even when present in a claim.
+        rows = [json.loads(line) for line in ALPHA.read_text(encoding="utf-8").splitlines()]
+        next(r for r in rows if r["id"] == "claim-repeatmem-code")["text"] += " LatestVersion"
+        p = self.temp / "punctuation.jsonl"
+
+        def rebuild():
+            p.write_bytes(("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)).encode("utf-8"))
+            build(p, self.index)
+            return KnowledgeDB(p, self.index)
+
+        db = rebuild()
+        for q in ("C++", "C#", "R&D", "LatestVersion", "2612.34253", "C++ coroutine"):
             with self.subTest(q=q):
-                r = self.db.search(q)
+                r = db.search(q)
                 self.assertEqual(r["search_scope"], "method_records_only")
                 self.assertEqual(r["total"], 0)
-        self.assertEqual(self.db.search("別名", limit=1)["items"][0]["id"], "method-cjk-alias")
-        # Preserve meaningful punctuation and short ASCII aliases when present.
-        rows = [json.loads(line) for line in CORPUS.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(db.search("別名", limit=1)["items"][0]["id"], "method-cjk-alias")
+        # Retain punctuation-bearing aliases in both isolated and mixed
+        # queries (including NFKC-normalized forms), without treating a
+        # single ASCII letter as a match for arbitrary substrings.
         method = next(r for r in rows if r["id"] == "method-cjk-alias")
         method["aliases"] += ["C++", "C#", "R&D"]
-        p = self.temp / "punctuation.jsonl"
-        p.write_bytes(("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)).encode("utf-8"))
-        build(p, self.index)
-        db = KnowledgeDB(p, self.index)
+        db = rebuild()
         for q in ("C++", "C#", "R&D"):
-            self.assertEqual([r["id"] for r in db.search(q)["items"]], ["method-cjk-alias"])
+            with self.subTest(q=q):
+                self.assertEqual([r["id"] for r in db.search(q)["items"]], ["method-cjk-alias"])
+        for q in ("C++ coroutine", "C++ memory", "C# memory", "R&D memory",
+                  "Ｃ＋＋ coroutine", "Ｃ＃ memory", "Ｒ＆Ｄ memory", "C++, coroutine"):
+            with self.subTest(q=q):
+                self.assertIn("method-cjk-alias", {r["id"] for r in db.search(q, limit=100)["items"]})
+        self.assertEqual(db.search("q")["total"], 0)
 
     def test_utf8_cli_under_non_utf8_locale_f11(self):
         env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0")
@@ -94,6 +111,7 @@ class ReviewedContract(unittest.TestCase):
                 self.assertIn("別名", proc.stdout.decode("utf-8"))
 
     @unittest.skipUnless(shutil.which("git"), "Git checkout test requires Git")
+    @unittest.skipUnless((HERE.parent / ".gitattributes").is_file(), "Git checkout test requires full repository")
     def test_git_lf_checkout_f06(self):
         # Use an isolated miniature repository, no network or user's Git settings.
         repo = self.temp / "repo"
@@ -120,6 +138,7 @@ class ReviewedContract(unittest.TestCase):
             self.assertEqual(validate(dest)["revision"], validate(src)["revision"])
 
     @unittest.skipUnless(shutil.which("git"), "Git hook test requires Git")
+    @unittest.skipUnless((HERE.parent / ".gitattributes").is_file(), "Git hook test requires full repository")
     def test_git_hook_parent_repository_is_untouched_f23(self):
         # Never use the real caller repository: the outer project, its hook,
         # and the nested checkout test are all temporary disposable repositories.
@@ -188,6 +207,47 @@ print("F23: outer repository unchanged during hook")
                          b"README.md")
         self.assertEqual(git("status", "--porcelain").stdout, b"")
         self.assertEqual(config.read_bytes(), before_config)
+
+    @unittest.skipUnless(shutil.which("git"), "Git checkout test requires Git")
+    @unittest.skipUnless((HERE.parent / ".gitattributes").is_file(), "Git checkout test requires full repository")
+    def test_git_existing_crlf_checkout_migration_f24(self):
+        # Model a clean older checkout whose fixture did not change in the
+        # update, so Git can leave CRLF bytes untouched after adding attributes.
+        repo = self.temp / "upgrade"
+        repo.mkdir()
+        env = isolated_git_env()
+
+        def git(*args):
+            return subprocess.run(["git", "-C", str(repo), *args], env=env,
+                                  capture_output=True, check=True, timeout=15)
+
+        rel = ALPHA.relative_to(HERE.parent)
+        fixture = repo / rel
+        fixture.parent.mkdir(parents=True)
+        fixture.write_bytes(ALPHA.read_bytes())
+        git("init", "-q")
+        git("config", "core.autocrlf", "true")
+        git("add", ".")
+        git("commit", "-qm", "old version")
+        fixture.unlink()  # disposable fixture, recreate as the old checkout did
+        git("checkout", "--", rel.as_posix())
+        self.assertNotEqual(fixture.read_bytes(), ALPHA.read_bytes())
+        self.assertIn(b"\r\n", fixture.read_bytes())
+
+        shutil.copyfile(HERE.parent / ".gitattributes", repo / ".gitattributes")
+        git("add", ".gitattributes")
+        git("commit", "-qm", "add LF attributes")
+        self.assertEqual(git("status", "--porcelain", "--", rel.as_posix()).stdout, b"")
+        self.assertIn(b"\r\n", fixture.read_bytes())
+
+        # Preserve a backup before rewriting a clean tracked fixture.
+        backup = self.temp / "crlf-fixture-backup.jsonl"
+        fixture.rename(backup)
+        git("checkout", "--", rel.as_posix())
+        self.assertIn(b"\r\n", backup.read_bytes())
+        self.assertEqual(fixture.read_bytes(), ALPHA.read_bytes())
+        self.assertEqual(validate(fixture)["revision"], validate(ALPHA)["revision"])
+        self.assertEqual(git("status", "--porcelain", "--", rel.as_posix()).stdout, b"")
 
 
 if __name__ == "__main__":

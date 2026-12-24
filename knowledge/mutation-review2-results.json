@@ -1,0 +1,63 @@
+[
+  {
+    "mutation": "F23: inherit all GIT_*",
+    "detected": true,
+    "failing_tests": [
+      "test_git_hook_parent_repository_is_untouched_f23 (test_review_contract.ReviewedContract.test_git_hook_parent_repository_is_untouched_f23)"
+    ]
+  },
+  {
+    "mutation": "F21: remove UnicodeDecodeError classification",
+    "detected": true,
+    "failing_tests": [
+      "test_f21_schema_utf8_corruption_is_typed_index_error (test_integrity_review.IntegrityReviewTests.test_f21_schema_utf8_corruption_is_typed_index_error)",
+      "test_f21_unicode_decode_error_during_sqlite_open_is_typed (test_integrity_review.IntegrityReviewTests.test_f21_unicode_decode_error_during_sqlite_open_is_typed)"
+    ]
+  },
+  {
+    "mutation": "F26: remove closed stdout guard",
+    "detected": true,
+    "failing_tests": [
+      "test_f26_cli_build_with_closed_stdout (test_integrity_review.IntegrityReviewTests.test_f26_cli_build_with_closed_stdout)"
+    ]
+  },
+  {
+    "mutation": "F07 optional: remove second samefile check",
+    "detected": true,
+    "failing_tests": [
+      "test_f07_rechecks_destination_immediately_before_replace (test_integrity_review.IntegrityReviewTests.test_f07_rechecks_destination_immediately_before_replace)"
+    ]
+  },
+  {
+    "mutation": "F25: restore old search tokenization",
+    "detected": true,
+    "failing_tests": [
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='C++ coroutine')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='C++ memory')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='C# memory')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='R&D memory')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='\uff23\uff0b\uff0b coroutine')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='\uff23\uff03 memory')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='\uff32\uff06\uff24 memory')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='C++, coroutine')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19)"
+    ]
+  },
+  {
+    "scenario": "F27: add C++ and LatestVersion to canonical method summary",
+    "passed": true,
+    "target_tests": [
+      "test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19",
+      "test_mcp.RealCoreErrorTest.test_real_search_scope"
+    ]
+  },
+  {
+    "scenario": "F27: same growth with older tests",
+    "detected": true,
+    "failing_tests": [
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='C++')",
+      "test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) (q='LatestVersion')",
+      "test_real_search_scope (test_mcp.RealCoreErrorTest.test_real_search_scope)"
+    ]
+  }
+]

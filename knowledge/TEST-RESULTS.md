@@ -75,7 +75,7 @@ does not enumerate the whole synthetic corpus.
 
 [23/23 tests passed](test-output-review-f01.txt)，含實際 MCP SDK stdio。舊 v2 的人工位元翻轉重現 retrieval total 0–7（正確為 8）且游標為 null。v3 移除獨立 lookup，加上 WITHOUT ROWID 及同一唯讀 transaction 的 SQLite integrity_check；測試翻轉實際資料表 key、kind、topic，以及人工重新加回的 lookup key，結果只有明確失敗或未影響有效資料時的正確結果。BLOB 存儲類型錯誤改為重建提示；同一路徑、hardlink、symlink 不可作為索引目的地。Linux 測試，非 Windows 或大小寫不敏感檔案系統實機驗證。此版仍不承諾抵抗惡意修改索引及 metadata；完整性掃描仍為 O(n)。所有舊 v2 索引必須重建。
 
-## 2026-12-25 Review #1：完整修正驗收（v3，目前版本）
+## 2026-12-25 Review #1：完整修正驗收（v3，第一次 review 快照）
 
 Canonical corpus SHA256 `bfbf5aeb1bcffdf0f6703ca7d974113f5f9977e9ed86c0f2278304e8293cc4cc`。仍為 105 records（4 topics、22 methods、26 claims、27 evidence、26 sources）；相較 12/24 修正 15 筆 record，未新增、刪除 ID。固定 12/23 fixture 未改動，SHA256 `04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c`。105 筆均通過內建與 Draft 2020-12 JSON Schema + FormatChecker。版本精確化：重讀 BEIR v4（舊讀版無證據）及 Sakana 已審閱的 commit；依 MCP 2025-06-18 的 Data Types > Tool 修正 annotation 來源定位。
 
@@ -94,3 +94,16 @@ Canonical corpus SHA256 `bfbf5aeb1bcffdf0f6703ca7d974113f5f9977e9ed86c0f2278304e
 ## 2026-12-25 Review #1 複查：F23 優先修正
 
 Git checkout 測試的子程序環境先移除所有繼承的 GIT_* 設定，再加入明確的隔離設定。新增只使用兩個拋棄式暫存 repository 的真實 pre-commit regression：hook 內強制繼承外層 GIT_DIR/GIT_INDEX_FILE，呼叫內層 LF checkout 驗收，核對外層 active staging index、HEAD、refs、config、README 的 bytes 不變，外層最後只有 README 被提交。測試不碰真實開發者 repository。[37/37 passed](test-output-review2-f23.txt)，Python 3.12.16、MCP SDK 1.29.0。
+
+## 2026-12-25 Review #1 複查：F21–F27 完整驗收（v3，目前版本）
+
+Canonical corpus SHA256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f`，105 records、22 methods、27 evidence paths；相較第一次 review 快照僅 claim-repeatmem-code、evidence-repeatmem-code、evidence-sakana-loop 三筆有文字或 locator 修正，ID 無增減。歷史 fixture byte-for-byte 不變 (`04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c`)。105 筆通過內建及獨立 JSON Schema Draft 2020-12 + FormatChecker。
+
+- Python 3.12.16 / SQLite 3.55.0：[43/43](test-output-review2-py312.txt)；Python 3.10.22：[43/43](test-output-review2-py310.txt)，兩組均含實際 MCP SDK 1.29.0 與 CLI，無 skip。Windows 實機、真實 Codex / Claude Code 模型仍未驗證。
+- F21：3.12 實際 schema CREATE TABLE 字元高位元翻轉及模擬 SQLite 連線拋 UnicodeDecodeError，核心、CLI 與 MCP 都判定為需重建的索引錯誤，不作查詢參數錯誤。
+- F22：靜態重讀 RepeatMem 釘住版本的 [fused retrieval budget](https://github.com/asmath472/RepeatMem/blob/a6ad88ec50b136aae7d6ed665120b2012a7bd349/src/methods/meminference/repeatmem.py#L156-L162) 與 [cache 讀取及失敗路徑](https://github.com/asmath472/RepeatMem/blob/a6ad88ec50b136aae7d6ed665120b2012a7bd349/src/methods/memconstruct/openie.py#L268-L338)；查無有效 cache 會嘗試 extraction，抽取失敗才快取 skipped empty named_entities，依條件可重用。非 RepeatMem 執行實測。Sakana plugin SDK 補精確 locator。
+- F23/F24：真實 disposable hook 持有外層 Git index/dir，nested tests 不改動外層 index、HEAD、refs、config；舊 CRLF fixture 模擬加入 attributes 後仍為 w/crlf 且 clean，備份後 checkout 恢復固定 SHA。README §1 說明檢查及保留個人修改；knowledge-only copy 無根目錄屬性時相關 Git regressions skip。
+- F25/F27：在固定/合成 fixture 測 C++/C#/R&D 混合查詢、全形、孤立 ASCII 與短 CJK；對拋棄式 canonical 副本增加 C++ 與 LatestVersion，舊搜尋測試 3 項斷言失敗，新測試均通過（不限制正版語料未來成長）。
+- F26：POSIX child fd 1 關閉時 build 正常建立可驗證的索引，不是 /dev/null 模擬。另補 F07 第二次路徑身分判斷回歸、非目錄父路徑診斷及 revision digest 錯誤訊息回歸。
+
+[複查 mutation 結果](mutation-review2-results.json)：在一次性副本逐一取消 GIT_* 過濾、UnicodeDecodeError typed handling、stdout guard、第二次 samefile 判斷、恢復舊 search tokenization，皆由指定回歸測試抓出；canonical 成長情境亦對比新舊測試。重跑方法：只在拋棄式目錄複製 knowledge/ 與根 .gitattributes，再逐一回退該處修正並執行 JSON 所記錄的 unittest（F23 只在可拋棄的 repo 裡執行，切勿直接在開發者 repo 安裝故障 hook）。先前 v3 benchmark 是第一次 review 的歷史測量，不代表本次更動後的時間；本輪優先契約、正確性與測試隔離，未新增索引格式。

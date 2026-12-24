@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sqlite3
+import stat
 import sys
 import tempfile
 import unicodedata
@@ -243,6 +244,12 @@ def _check_distinct_paths(corpus, db):
 
 def build(corpus, db):
     corpus, db = Path(corpus), Path(db)
+    try:
+        parent_mode = db.parent.stat().st_mode
+    except (FileNotFoundError, NotADirectoryError) as exc:
+        raise ValueError(f"index directory not found: {db.parent}") from exc
+    if not stat.S_ISDIR(parent_mode):
+        raise ValueError(f"index directory not found: {db.parent}")
     _check_distinct_paths(corpus, db)
     raw = _read(corpus)
     records = _validate(raw)
@@ -250,8 +257,6 @@ def build(corpus, db):
     rows = sorted(
         (r["id"], r["record_type"], r.get("topic_id"), json_text(r)) for r in records.values()
     )
-    if not db.parent.is_dir():
-        raise ValueError(f"index directory not found: {db.parent}")
     fd, temp = tempfile.mkstemp(prefix=f".{db.name}.", suffix=".tmp", dir=db.parent)
     try:
         os.close(fd)
@@ -342,7 +347,7 @@ class KnowledgeDB:
                 if not conn.execute("SELECT 1 FROM records WHERE kind='topic' LIMIT 1").fetchone():
                     raise IndexIntegrityError("index has no topics; run build")
                 yield conn, rev
-        except sqlite3.Error as exc:
+        except (sqlite3.Error, UnicodeDecodeError) as exc:
             raise IndexIntegrityError(f"cannot read index: {exc}; run build") from exc
 
     @staticmethod
@@ -414,9 +419,23 @@ class KnowledgeDB:
         if not isinstance(query, str) or not _normal(query):
             raise ValueError("search query must be a non-empty string")
         q = _normal(query)
-        # Discard isolated ASCII characters created by punctuation splitting.
-        # Keep the original query when no full terms remain (C++, C#, R&D).
-        words = [w for w in re.findall(r"[^\W_]+", q) if len(w) > 1 or not w.isascii()] or [q]
+        # Tokenize each whitespace-delimited segment independently: retain a
+        # punctuation-bearing alias when splitting would discard all its terms
+        # (C++, C#, R&D), even if other segments have ordinary words.
+        words = []
+        for segment in q.split():
+            segment = segment.strip(",;:!?()[]{}\"'")
+            terms = [w for w in re.findall(r"[^\W_]+", segment)
+                     if len(w) > 1 or not w.isascii()]
+            words.extend(terms or ([segment] if segment else []))
+        words = words or [q]
+
+        def contains(word, value):
+            if len(word) == 1 and word.isascii() and word.isalnum():
+                # A bare ASCII letter/digit is a token, not an arbitrary
+                # substring of unrelated words. Short CJK remains searchable.
+                return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", value) is not None
+            return word in value
         with self._open() as (conn, rev):
             owner = self._get(conn, topic, "topic") if topic is not None else None
             selected = []
@@ -431,8 +450,8 @@ class KnowledgeDB:
                 matched = set()
                 for weight, values in fields:
                     normalized = [_normal(value) for value in values]
-                    matches = {word for word in words if any(word in value for value in normalized)}
-                    score += weight * (len(matches) + 2 * any(q in value for value in normalized))
+                    matches = {word for word in words if any(contains(word, value) for value in normalized)}
+                    score += weight * (len(matches) + 2 * any(contains(q, value) for value in normalized))
                     matched.update(matches)
                 if score or exact:
                     selected.append((exact, len(matched), score, row))
@@ -553,5 +572,6 @@ def main(argv=None):
 
 if __name__ == "__main__":
     # The CLI is a machine-facing UTF-8 JSON interface, independent of locale.
-    sys.stdout.reconfigure(encoding="utf-8")
+    if sys.stdout is not None:
+        sys.stdout.reconfigure(encoding="utf-8")
     raise SystemExit(main())
