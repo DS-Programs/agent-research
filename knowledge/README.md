@@ -37,7 +37,7 @@ python3 kb.py project-evidence --revision "$REVISION" method-cjk-alias method-re
 
 - `list-methods` 是**完整列舉**，不是相似度排名。依穩定 ID 排序；回傳 `total`、`returned`、`next_cursor`、`revision`、`coverage`。將游標原樣傳回 `--cursor` 直到為 null；不可跨 topic、filter 或 corpus revision 使用。
 - `--scope 'PostgreSQL transaction isolation'` 是正向精確 label（NFKC/casefold）；`--status current|experimental|historical`。未知 coverage/空結果不等於「沒有其他做法」。尚未支援一般 Boolean/否定範圍運算。
-- `search` 只搜尋 method records 的確定性詞彙排名（不搜尋 claim、evidence 或 source），包括全形字元、短 CJK 別名及混合查詢中的 C++、C#、R&D 等符號別名（依空白分段保留，單一 ASCII 字元只比對詞界）；回傳 search_scope=method_records_only，0 筆不能表示知識庫沒有該詞；可指定 `--topic`，不宣稱完整搜尋。尚不是 BM25、向量、語意搜尋。
+- `search` 只搜尋 method records 的確定性詞彙排名（不搜尋 claim、evidence 或 source），包括全形字元、短 CJK 別名及混合查詢中的 C++、C#、R&D 等符號別名（依空白分段保留；混合查詢忽略單獨 ASCII 字元與純標點分隔，單一 ASCII 英數查詢仍比對詞界）；回傳 search_scope=method_records_only，0 筆不能表示知識庫沒有該詞；可指定 `--topic`，不宣稱完整搜尋。尚不是 BM25、向量、語意搜尋。
 - 用 `get-method` 取得實作與取捨，再讀 `claim_ids` 的 `get-claim`，最後按 `evidence_ids` 的 `get-evidence` 取得 source 的 URL、locator、revision 及限定範圍。三個 getter 可傳 `--revision <上述 corpus SHA256>`，避免在重建後混用版本。Getter 回傳頂層 corpus revision 與 evidence 內 source revision，二者語意不同。錯誤時 exit 非零，不以空陣列掩蓋錯誤。
 - 限制：list/search 1–100 筆，每頁現在仍包含方法的完整摘要與實作欄位；大型 corpus 下一步提供更小的方法列舉投影及 SQL 分頁。
 

@@ -95,7 +95,7 @@ Canonical corpus SHA256 `bfbf5aeb1bcffdf0f6703ca7d974113f5f9977e9ed86c0f2278304e
 
 Git checkout 測試的子程序環境先移除所有繼承的 GIT_* 設定，再加入明確的隔離設定。新增只使用兩個拋棄式暫存 repository 的真實 pre-commit regression：hook 內強制繼承外層 GIT_DIR/GIT_INDEX_FILE，呼叫內層 LF checkout 驗收，核對外層 active staging index、HEAD、refs、config、README 的 bytes 不變，外層最後只有 README 被提交。測試不碰真實開發者 repository。[37/37 passed](test-output-review2-f23.txt)，Python 3.12.16、MCP SDK 1.29.0。
 
-## 2026-12-25 Review #1 複查：F21–F27 完整驗收（v3，目前版本）
+## 2026-12-25 Review #1 複查：F21–F27 完整驗收（v3，第二輪 review 快照）
 
 Canonical corpus SHA256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f`，105 records、22 methods、27 evidence paths；相較第一次 review 快照僅 claim-repeatmem-code、evidence-repeatmem-code、evidence-sakana-loop 三筆有文字或 locator 修正，ID 無增減。歷史 fixture byte-for-byte 不變 (`04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c`)。105 筆通過內建及獨立 JSON Schema Draft 2020-12 + FormatChecker。
 
@@ -107,3 +107,25 @@ Canonical corpus SHA256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5ed
 - F26：POSIX child fd 1 關閉時 build 正常建立可驗證的索引，不是 /dev/null 模擬。另補 F07 第二次路徑身分判斷回歸、非目錄父路徑診斷及 revision digest 錯誤訊息回歸。
 
 [複查 mutation 結果](mutation-review2-results.json)：在一次性副本逐一取消 GIT_* 過濾、UnicodeDecodeError typed handling、stdout guard、第二次 samefile 判斷、恢復舊 search tokenization，皆由指定回歸測試抓出；canonical 成長情境亦對比新舊測試。重跑方法：只在拋棄式目錄複製 knowledge/ 與根 .gitattributes，再逐一回退該處修正並執行 JSON 所記錄的 unittest（F23 只在可拋棄的 repo 裡執行，切勿直接在開發者 repo 安裝故障 hook）。先前 v3 benchmark 是第一次 review 的歷史測量，不代表本次更動後的時間；本輪優先契約、正確性與測試隔離，未新增索引格式。
+
+## 2026-12-25 Review #1 第三輪：F28 最終驗收（v3，目前版本）
+
+F25 的分段 fallback 只保留長度 > 1 且含英數或其他 Unicode 字母／數字的 segment，混合查詢中的孤立 ASCII 字元和純標點不再加入詞彙排名；C++、C#、R&D 和 CJK 維持原行為。單獨的 ASCII 英數查詢仍使用原查詢詞界比對，混合查詢中的單一 C 被忽略（與 F25 修正前相同）。
+
+使用正式 corpus，逐條透過 CLI 重跑（limit=100）：
+
+| Query | a1969a7 | 修正後 |
+|---|---:|---:|
+| coroutine | 0 | 0 |
+| a coroutine | 16 | 0 |
+| kubernetes operator | 0 | 0 |
+| kubernetes - operator | 22 | 0 |
+| choose harness | 1 | 1 |
+| choose a harness | 16 | 1 |
+| kubernetes / operator | 4 | 0 |
+
+兩個 choose 查詢修正後都只回傳 method-harness-learning。固定 alpha/synthetic fixture 新增七項斷言，舊行為七項均失敗；修正後上述斷言、F25 的符號混合查詢、NFKC、CJK、單獨 C 查詢均通過。
+
+- Python 3.12.16 [43/43](test-output-review3-py312.txt)，Python 3.10.22 [43/43](test-output-review3-py310.txt)，均含 MCP SDK 1.29.0 實際 stdio/CLI，無 skip。
+- Corpora 未變：canonical SHA256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f` 與 historical fixture `04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c`；索引 FORMAT 仍 v3。僅需更新程式並重啟 MCP server，已是最新 revision 的 v3 索引不因 F28 而必須重建。
+- Windows 實機、真實 Codex/Claude Code 模型查詢仍未驗證。未新增 benchmark 或其他範圍的更動。

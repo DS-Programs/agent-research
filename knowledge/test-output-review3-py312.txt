@@ -1,0 +1,50 @@
+test_expanded_corpus_paths_and_no_regression (test_corpus_growth.GrowthAcceptance.test_expanded_corpus_paths_and_no_regression) ... ok
+test_expanded_real_mcp (test_corpus_growth.GrowthAcceptance.test_expanded_real_mcp) ... ok
+test_projection_output_bound_and_same_count_corruption (test_corpus_growth.GrowthAcceptance.test_projection_output_bound_and_same_count_corruption) ... ok
+test_reviewed_corpus_evidence_and_pins (test_corpus_growth.GrowthAcceptance.test_reviewed_corpus_evidence_and_pins) ... ok
+test_f01_no_independent_lookup_and_old_format_rejected (test_integrity_review.IntegrityReviewTests.test_f01_no_independent_lookup_and_old_format_rejected) ... ok
+test_f01_physical_record_key_corruption_fails_closed (test_integrity_review.IntegrityReviewTests.test_f01_physical_record_key_corruption_fails_closed) ... ok
+test_f01_structural_check_detects_divergent_secondary_lookup (test_integrity_review.IntegrityReviewTests.test_f01_structural_check_detects_divergent_secondary_lookup) ... ok
+test_f05_blob_record_changes_raise_typed_rebuild_error (test_integrity_review.IntegrityReviewTests.test_f05_blob_record_changes_raise_typed_rebuild_error) ... ok
+test_f07_existing_hardlink_to_corpus_rejected (test_integrity_review.IntegrityReviewTests.test_f07_existing_hardlink_to_corpus_rejected) ... ok
+test_f07_rechecks_destination_immediately_before_replace (test_integrity_review.IntegrityReviewTests.test_f07_rechecks_destination_immediately_before_replace) ... ok
+test_f07_symlink_and_same_path_rejected (test_integrity_review.IntegrityReviewTests.test_f07_symlink_and_same_path_rejected) ... ok
+test_f21_schema_utf8_corruption_is_typed_index_error (test_integrity_review.IntegrityReviewTests.test_f21_schema_utf8_corruption_is_typed_index_error) ... ok
+test_f21_unicode_decode_error_during_sqlite_open_is_typed (test_integrity_review.IntegrityReviewTests.test_f21_unicode_decode_error_during_sqlite_open_is_typed) ... ok
+test_f26_cli_build_with_closed_stdout (test_integrity_review.IntegrityReviewTests.test_f26_cli_build_with_closed_stdout) ... ok
+test_invalid_index_parent_directory_error (test_integrity_review.IntegrityReviewTests.test_invalid_index_parent_directory_error) ... ok
+test_cli_json_and_fail_closed (test_kb.Acceptance.test_cli_json_and_fail_closed) ... ok
+test_complete_inventory_and_evidence_access (test_kb.Acceptance.test_complete_inventory_and_evidence_access) ... ok
+test_distinct_scope_and_versions (test_kb.Acceptance.test_distinct_scope_and_versions) ... ok
+test_failed_import_keeps_index_and_missing_is_error (test_kb.Acceptance.test_failed_import_keeps_index_and_missing_is_error) ... ok
+test_ranked_search_short_alias_scope_and_topk (test_kb.Acceptance.test_ranked_search_short_alias_scope_and_topk) ... ok
+test_stale_cursor_and_index_integrity (test_kb.Acceptance.test_stale_cursor_and_index_integrity) ... ok
+test_real_cli (test_mcp.IntegrationTest.test_real_cli) ... ok
+test_real_argument_errors (test_mcp.RealCoreErrorTest.test_real_argument_errors) ... ok
+test_real_corruption (test_mcp.RealCoreErrorTest.test_real_corruption) ... ok
+test_real_missing_corpus (test_mcp.RealCoreErrorTest.test_real_missing_corpus) ... ok
+test_real_missing_index (test_mcp.RealCoreErrorTest.test_real_missing_index) ... ok
+test_real_projection_limit (test_mcp.RealCoreErrorTest.test_real_projection_limit) ... ok
+test_real_revision_and_cursor_failures (test_mcp.RealCoreErrorTest.test_real_revision_and_cursor_failures) ... ok
+test_real_search_scope (test_mcp.RealCoreErrorTest.test_real_search_scope) ... ok
+test_lifecycle_and_data_only (test_mcp.WireTest.test_lifecycle_and_data_only) ... ok
+test_oversize_frame_recovery_and_version_negotiation (test_mcp.WireTest.test_oversize_frame_recovery_and_version_negotiation) ... ok
+test_protocol_errors_and_execution_errors (test_mcp.WireTest.test_protocol_errors_and_execution_errors) ... ok
+test_revision_guard (test_mcp.WireTest.test_revision_guard) ... ok
+test_exact_cli_and_negative_oracle (test_projection.ProjectionTests.test_exact_cli_and_negative_oracle) ... ok
+test_one_transaction_and_rejections (test_projection.ProjectionTests.test_one_transaction_and_rejections) ... ok
+test_fractional_second_validation_f08 (test_review_contract.ReviewedContract.test_fractional_second_validation_f08) ... ok
+test_git_existing_crlf_checkout_migration_f24 (test_review_contract.ReviewedContract.test_git_existing_crlf_checkout_migration_f24) ... ok
+test_git_hook_parent_repository_is_untouched_f23 (test_review_contract.ReviewedContract.test_git_hook_parent_repository_is_untouched_f23) ... ok
+test_git_lf_checkout_f06 (test_review_contract.ReviewedContract.test_git_lf_checkout_f06) ... ok
+test_punctuation_and_search_scope_f10_f19 (test_review_contract.ReviewedContract.test_punctuation_and_search_scope_f10_f19) ... ok
+test_url_whitespace_f09 (test_review_contract.ReviewedContract.test_url_whitespace_f09) ... ok
+test_utf8_cli_under_non_utf8_locale_f11 (test_review_contract.ReviewedContract.test_utf8_cli_under_non_utf8_locale_f11) ... ok
+test_official_stdio_client (test_sdk.SDKIntegration.test_official_stdio_client) ... ok
+
+----------------------------------------------------------------------
+Ran 43 tests in 1.607s
+
+OK
+Expanded data: 22 methods, 27 exact paths; independent added-path oracle=8
+Official MCP SDK 1.29.0 real index, all topic pages and pinned getters verified

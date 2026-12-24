@@ -422,12 +422,13 @@ class KnowledgeDB:
         # Tokenize each whitespace-delimited segment independently: retain a
         # punctuation-bearing alias when splitting would discard all its terms
         # (C++, C#, R&D), even if other segments have ordinary words.
+        # Ignore isolated ASCII characters and punctuation-only separators.
         words = []
         for segment in q.split():
             segment = segment.strip(",;:!?()[]{}\"'")
             terms = [w for w in re.findall(r"[^\W_]+", segment)
                      if len(w) > 1 or not w.isascii()]
-            words.extend(terms or ([segment] if segment else []))
+            words.extend(terms or ([segment] if len(segment) > 1 and any(map(str.isalnum, segment)) else []))
         words = words or [q]
 
         def contains(word, value):

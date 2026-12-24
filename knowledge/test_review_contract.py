@@ -97,6 +97,20 @@ class ReviewedContract(unittest.TestCase):
             with self.subTest(q=q):
                 self.assertIn("method-cjk-alias", {r["id"] for r in db.search(q, limit=100)["items"]})
         self.assertEqual(db.search("q")["total"], 0)
+        # F28: ignore standalone ASCII characters and separators in mixed
+        # queries, but keep symbol-rich aliases and lone letter queries.
+        for q in ("a coroutine", "kubernetes - operator", "kubernetes / operator",
+                  "C coroutine"):
+            with self.subTest(q=q):
+                self.assertEqual(db.search(q)["total"], 0)
+        self.assertIn("method-cjk-alias", {r["id"] for r in db.search("C", limit=100)["items"]})
+        for q in ("choose a harness", "choose - harness", "choose / harness"):
+            with self.subTest(q=q):
+                base = db.search("choose harness", limit=100)
+                modified = db.search(q, limit=100)
+                self.assertEqual(modified["total"], base["total"])
+                self.assertEqual([r["id"] for r in modified["items"]],
+                                 [r["id"] for r in base["items"]])
 
     def test_utf8_cli_under_non_utf8_locale_f11(self):
         env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0")
