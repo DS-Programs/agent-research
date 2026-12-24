@@ -15,6 +15,16 @@ CORPUS = HERE / "corpus.jsonl"
 ALPHA = HERE / "fixtures" / "alpha-2026-12-23.jsonl"
 
 
+def isolated_git_env():
+    # git -C alone does not override variables exported by Git hooks (in
+    # particular GIT_DIR and GIT_INDEX_FILE). Scrub all inherited Git settings
+    # before adding only the settings this disposable test intentionally needs.
+    clean = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    return dict(clean, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
+                GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid")
+
+
 class ReviewedContract(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -93,9 +103,7 @@ class ReviewedContract(unittest.TestCase):
         for src in (CORPUS, ALPHA):
             dest = repo / src.relative_to(HERE.parent)
             shutil.copyfile(src, dest)
-        env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
-                   GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
-                   GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid")
+        env = isolated_git_env()
         def git(*args):
             return subprocess.run(["git", "-C", str(repo), *args], env=env,
                                   capture_output=True, check=True, timeout=15)
@@ -110,6 +118,76 @@ class ReviewedContract(unittest.TestCase):
             dest = repo / src.relative_to(HERE.parent)
             self.assertEqual(dest.read_bytes(), src.read_bytes())
             self.assertEqual(validate(dest)["revision"], validate(src)["revision"])
+
+    @unittest.skipUnless(shutil.which("git"), "Git hook test requires Git")
+    def test_git_hook_parent_repository_is_untouched_f23(self):
+        # Never use the real caller repository: the outer project, its hook,
+        # and the nested checkout test are all temporary disposable repositories.
+        outer = self.temp / "outer"
+        outer.mkdir()
+        env = isolated_git_env()
+
+        def git(*args):
+            return subprocess.run(["git", "-C", str(outer), *args], env=env,
+                                  capture_output=True, check=True, timeout=60)
+
+        git("init", "-q")
+        git("config", "core.autocrlf", "false")
+        (outer / "README.md").write_text("old\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-qm", "initial")
+        before_head = git("rev-parse", "HEAD").stdout.strip()
+        config = outer / ".git" / "config"
+        before_config = config.read_bytes()
+
+        runner = self.temp / "hook_runner.py"
+        runner.write_text("""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+outer = Path(os.getcwd())
+git_dir = outer / ".git"
+index = Path(os.environ.get("GIT_INDEX_FILE", str(git_dir / "index")))
+if not index.is_absolute():
+    index = outer / index
+
+def snapshot():
+    # Capture the actual staging index used by the active commit, not just
+    # .git/index. Also include the worktree and all refs and config.
+    paths = [index, git_dir / "index", git_dir / "HEAD", git_dir / "config",
+             outer / "README.md", *sorted((git_dir / "refs").rglob("*"))]
+    return {str(p): p.read_bytes() for p in paths if p.is_file()}
+
+before = snapshot()
+env = dict(os.environ, GIT_DIR=str(git_dir), GIT_INDEX_FILE=str(index),
+           KB_F23_NESTED="1")
+proc = subprocess.run(
+    [sys.executable, "-m", "unittest", "test_review_contract.ReviewedContract.test_git_lf_checkout_f06"],
+    cwd=os.environ["KB_F23_TEST_DIR"], env=env, capture_output=True, timeout=40)
+if proc.returncode or b"skipped=" in proc.stderr:
+    sys.stderr.buffer.write(proc.stderr)
+    sys.exit(1)
+if snapshot() != before:
+    sys.exit("F23: nested test modified the outer repository")
+print("F23: outer repository unchanged during hook")
+""".lstrip(), encoding="utf-8")
+        hook = outer / ".git" / "hooks" / "pre-commit"
+        # The guard also prevents unbounded recursion when testing a mutant.
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_bytes(b'#!/bin/sh\n[ -n "$KB_F23_NESTED" ] && exit 1\nexec "$KB_F23_PYTHON" "$KB_F23_RUNNER"\n')
+        hook.chmod(0o755)
+        env.update(KB_F23_PYTHON=Path(sys.executable).as_posix(),
+                   KB_F23_RUNNER=runner.as_posix(), KB_F23_TEST_DIR=str(HERE))
+        (outer / "README.md").write_text("old\nnew\n", encoding="utf-8")
+        commit = git("commit", "-qam", "only README")
+        self.assertIn(b"F23: outer repository unchanged during hook", commit.stderr)
+        self.assertEqual(git("rev-parse", "HEAD^").stdout.strip(), before_head)
+        self.assertEqual(git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").stdout.strip(),
+                         b"README.md")
+        self.assertEqual(git("status", "--porcelain").stdout, b"")
+        self.assertEqual(config.read_bytes(), before_config)
 
 
 if __name__ == "__main__":

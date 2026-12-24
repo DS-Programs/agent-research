@@ -90,3 +90,7 @@ Canonical corpus SHA256 `bfbf5aeb1bcffdf0f6703ca7d974113f5f9977e9ed86c0f2278304e
 [合成規模](scale-review-v3.json)：100／1,000／10,000 methods 列舉中位數分別 2.30／26.58／249.66 ms，10k index 20,836,352 bytes；物理完整性檢查、全量摘要及 Python 掃描仍在每次查詢執行。
 
 [證據投影](projection-review-v3.json)：固定 alpha 20→5 次呼叫，13.26→4.01 ms；10k 合成方法僅前 8 種，20→5 次呼叫，3,991.50→1,225.43 ms。JSON bytes 與歷史結果相同（16,333→18,210；16,236→17,950）。延遲是獨立重跑的本機量測，不是相同機時或模型 token/推理比較。仍未用真實 Codex／Claude Code 模型執行查詢；完整性驗證與查詢效能仍需規模化設計。
+
+## 2026-12-25 Review #1 複查：F23 優先修正
+
+Git checkout 測試的子程序環境先移除所有繼承的 GIT_* 設定，再加入明確的隔離設定。新增只使用兩個拋棄式暫存 repository 的真實 pre-commit regression：hook 內強制繼承外層 GIT_DIR/GIT_INDEX_FILE，呼叫內層 LF checkout 驗收，核對外層 active staging index、HEAD、refs、config、README 的 bytes 不變，外層最後只有 README 被提交。測試不碰真實開發者 repository。[37/37 passed](test-output-review2-f23.txt)，Python 3.12.16、MCP SDK 1.29.0。
