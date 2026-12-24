@@ -5,6 +5,9 @@ from pathlib import Path
 import re
 import sys
 
+from kb import (KnowledgeDB, STATUS, CorpusReadError, CursorError, IndexIntegrityError,
+                ProjectionLimitError, RevisionError)
+
 VERSION = "2025-11-25"
 MAX_FRAME = 65536
 HERE = Path(__file__).resolve().parent
@@ -25,8 +28,9 @@ TOOLS = {
     "list_topics": ("List knowledge topics.", {}, []),
     "list_methods": ("List methods for a topic with bounded pagination.", {
         "topic": string(), "limit": integer(100), "cursor": string(2048),
-        "scope": string(), "status": string()}, ["topic"]),
-    "search": ("Search indexed knowledge.", {
+        "scope": string(), "status": {**string(), "enum": sorted(STATUS)}}, ["topic"]),
+    "search": ("Lexical search over method records only (not claims, evidence or sources). "
+               "Zero hits does not mean the knowledge base lacks the term.", {
         "query": string(1024), "topic": string(), "limit": integer(100)}, ["query"]),
     "get_method": ("Read a method by ID.", {"id": string(), "revision": REVISION}, ["id"]),
     "get_evidence": ("Read evidence by ID.", {"id": string(), "revision": REVISION}, ["id"]),
@@ -50,22 +54,33 @@ def definition(name, spec):
 
 def arguments(value, spec):
     _, schema, required = spec
-    if not isinstance(value, dict) or set(value) - schema.keys() or set(required) - value.keys():
-        raise ValueError("unexpected or missing tool arguments")
+    if not isinstance(value, dict):
+        raise ValueError("arguments must be an object")
+    missing = sorted(set(required) - value.keys())
+    if missing:
+        raise ValueError("Missing required argument(s): " + ", ".join(missing))
+    if set(value) - schema.keys():
+        # Don't echo arbitrary user-supplied argument names or values.
+        raise ValueError("Unexpected tool argument; allowed arguments: " + (", ".join(sorted(schema)) or "none"))
     for key, val in value.items():
         rule = schema[key]
         if rule["type"] == "string":
-            if not isinstance(val, str) or not val.strip() or len(val) > rule["maxLength"]:
-                raise ValueError("invalid string argument")
+            if not isinstance(val, str) or not val.strip() or not rule["minLength"] <= len(val) <= rule["maxLength"]:
+                raise ValueError(f"{key} must be a non-blank string of {rule['minLength']}–{rule['maxLength']} characters")
             if "pattern" in rule and not re.fullmatch(rule["pattern"], val):
-                raise ValueError("invalid revision argument")
+                raise ValueError(f"{key} must be a 64-character lowercase hexadecimal digest")
+            if "enum" in rule and val not in rule["enum"]:
+                raise ValueError(f"{key} must be one of: {', '.join(rule['enum'])}")
         elif rule["type"] == "array":
-            if (not isinstance(val, list) or not rule["minItems"] <= len(val) <= rule["maxItems"]
-                    or not all(isinstance(x, str) and x.strip() and len(x) <= rule["items"]["maxLength"] for x in val)
-                    or len(set(val)) != len(val)):
-                raise ValueError("invalid bounded array argument")
+            if not isinstance(val, list) or not rule["minItems"] <= len(val) <= rule["maxItems"]:
+                raise ValueError(f"{key} must be an array of {rule['minItems']}–{rule['maxItems']} items")
+            item = rule["items"]
+            if not all(isinstance(x, str) and x.strip() and item["minLength"] <= len(x) <= item["maxLength"] for x in val):
+                raise ValueError(f"{key} items must be non-blank strings of {item['minLength']}–{item['maxLength']} characters")
+            if rule.get("uniqueItems") and len(set(val)) != len(val):
+                raise ValueError(f"{key} items must be distinct")
         elif type(val) is not int or not rule["minimum"] <= val <= rule["maximum"]:
-            raise ValueError("invalid integer argument")
+            raise ValueError(f"{key} must be an integer between {rule['minimum']} and {rule['maximum']}")
     return value
 
 
@@ -136,12 +151,14 @@ class Server:
         if method != "tools/call":
             return error(id_, -32601, "Method not found")
         tool = params.get("name")
-        if set(params) - {"name", "arguments"} or not isinstance(tool, str) or tool not in TOOLS:
+        if (set(params) - {"name", "arguments"} or not isinstance(tool, str) or tool not in TOOLS
+                or ("arguments" in params and not isinstance(params["arguments"], dict))):
+            # A malformed CallToolRequest (as distinct from bad tool input values) is a protocol error.
             return error(id_, -32602, "Unknown tool or invalid parameters")
         try:
             args = arguments(params.get("arguments", {}), TOOLS[tool])
         except ValueError as exc:
-            return error(id_, -32602, str(exc))
+            return result(id_, tool_result(failure=str(exc)))
         try:
             obj = getattr(self.db, tool)(**args)
             if not isinstance(obj, dict):
@@ -149,18 +166,19 @@ class Server:
             return result(id_, tool_result(obj))
         except KeyError:
             return result(id_, tool_result(failure="Unknown knowledge record"))
-        except ValueError as exc:
-            # Emit bounded actionable categories, never arbitrary file paths or source text.
-            reason = str(exc)
-            if "requested revision" in reason:
-                message = "Corpus revision changed; restart the query at the current revision"
-            elif "cursor" in reason:
-                message = "Invalid or stale cursor; restart pagination with the same topic and filters"
-            elif "index" in reason:
-                message = "Index unavailable, stale or inconsistent; rebuild with kb.py build and restart"
-            else:
-                message = "Invalid knowledge query argument"
-            return result(id_, tool_result(failure=message))
+        # Emit bounded actionable categories, never arbitrary file paths or source text.
+        except RevisionError:
+            return result(id_, tool_result(failure="Corpus revision changed; restart the query at the current revision"))
+        except CursorError:
+            return result(id_, tool_result(failure="Invalid or stale cursor; restart pagination with the same topic and filters"))
+        except IndexIntegrityError:
+            return result(id_, tool_result(failure="Index unavailable, stale or inconsistent; rebuild with kb.py build and restart"))
+        except CorpusReadError:
+            return result(id_, tool_result(failure="Corpus unavailable or unreadable; restore a readable corpus before rebuilding"))
+        except ProjectionLimitError:
+            return result(id_, tool_result(failure="Projection exceeds its claim, evidence or output cap; reduce the method batch and retry, or use individual claim/evidence getters if one method alone exceeds the cap"))
+        except ValueError:
+            return result(id_, tool_result(failure="Invalid knowledge query argument"))
         except Exception:
             return error(id_, -32603, "Knowledge index request failed")
 
@@ -202,7 +220,6 @@ def main():
     ap.add_argument("--corpus", type=Path, default=HERE / "corpus.jsonl")
     ap.add_argument("--db", type=Path, default=HERE / "index.sqlite")
     args = ap.parse_args()
-    from kb import KnowledgeDB
     try:
         db = KnowledgeDB(args.corpus, args.db)
     except Exception:

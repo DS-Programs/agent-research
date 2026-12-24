@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "runs_per_query": 5,
+  "results": [
+    {
+      "methods": 100,
+      "records": 401,
+      "corpus_bytes": 163688,
+      "index_bytes": 221184,
+      "build_ms": 11.74,
+      "median_list_page_2_ms": 2.3,
+      "median_search_ms": 3.15,
+      "median_get_ms": 1.93
+    },
+    {
+      "methods": 1000,
+      "records": 4001,
+      "corpus_bytes": 1636988,
+      "index_bytes": 2097152,
+      "build_ms": 131.99,
+      "median_list_page_2_ms": 26.58,
+      "median_search_ms": 34.21,
+      "median_get_ms": 19.32
+    },
+    {
+      "methods": 10000,
+      "records": 40001,
+      "corpus_bytes": 16387988,
+      "index_bytes": 20836352,
+      "build_ms": 1309.23,
+      "median_list_page_2_ms": 249.66,
+      "median_search_ms": 346.43,
+      "median_get_ms": 184.7
+    }
+  ],
+  "note": "Duplicate-shaped synthetic rows, no semantic quality measurement. Each query rechecks SQLite integrity and the full normalized index digest and scans methods in Python; not production scaling."
+}

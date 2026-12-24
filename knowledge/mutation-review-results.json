@@ -1,0 +1,45 @@
+[
+  {
+    "mutation": "remove RevisionError catch",
+    "detected": true,
+    "failing_tests": [
+      "test_real_revision_and_cursor_failures (test_mcp.RealCoreErrorTest.test_real_revision_and_cursor_failures)"
+    ]
+  },
+  {
+    "mutation": "remove CursorError catch",
+    "detected": true,
+    "failing_tests": [
+      "test_real_revision_and_cursor_failures (test_mcp.RealCoreErrorTest.test_real_revision_and_cursor_failures)"
+    ]
+  },
+  {
+    "mutation": "remove IndexIntegrityError catch",
+    "detected": true,
+    "failing_tests": [
+      "test_real_corruption (test_mcp.RealCoreErrorTest.test_real_corruption)",
+      "test_real_missing_index (test_mcp.RealCoreErrorTest.test_real_missing_index)"
+    ]
+  },
+  {
+    "mutation": "remove CorpusReadError catch",
+    "detected": true,
+    "failing_tests": [
+      "test_real_missing_corpus (test_mcp.RealCoreErrorTest.test_real_missing_corpus)"
+    ]
+  },
+  {
+    "mutation": "remove ProjectionLimitError catch",
+    "detected": true,
+    "failing_tests": [
+      "test_real_projection_limit (test_mcp.RealCoreErrorTest.test_real_projection_limit)"
+    ]
+  },
+  {
+    "mutation": "remove BEGIN",
+    "detected": true,
+    "failing_tests": [
+      "test_one_transaction_and_rejections (conn.in_transaction)"
+    ]
+  }
+]

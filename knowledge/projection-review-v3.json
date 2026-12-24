@@ -1,0 +1,30 @@
+{
+  "alpha": {
+    "baseline": {
+      "calls": 20,
+      "bytes": 16333,
+      "median_ms": 13.26,
+      "paths": 8
+    },
+    "projected": {
+      "calls": 5,
+      "bytes": 18210,
+      "median_ms": 4.01,
+      "paths": 8
+    }
+  },
+  "synthetic_10000_first_8": {
+    "baseline": {
+      "calls": 20,
+      "bytes": 16236,
+      "median_ms": 3991.5,
+      "paths": 8
+    },
+    "projected": {
+      "calls": 5,
+      "bytes": 17950,
+      "median_ms": 1225.43,
+      "paths": 8
+    }
+  }
+}

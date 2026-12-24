@@ -14,7 +14,13 @@ ROOT = Path(__file__).resolve().parent
 CORPUS = ROOT / "corpus.jsonl"
 ALPHA = ROOT / "fixtures/alpha-2026-12-23.jsonl"
 ALPHA_REV = "04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c"
-GROWTH_REV = "259cc713605f2b52161e5f5c1707921c1f9dd4f4f05ea6c1fd9fffb45a2c538c"
+GROWTH_REV = "bfbf5aeb1bcffdf0f6703ca7d974113f5f9977e9ed86c0f2278304e8293cc4cc"
+# Approved changes to the immutable alpha records in review #1.
+REVIEWED_ALPHA_IDS = {
+    "source-ir-benchmark", "claim-ir-benchmark", "evidence-ir-benchmark",
+    "method-mcp-broker", "source-mcp-broker", "claim-mcp-broker", "evidence-mcp-broker",
+    "evidence-repeatmem-code", "source-sakana-loop", "claim-sakana-loop", "evidence-sakana-loop",
+}
 EXPECTED_NEW_PATHS = {
     ("method-plasmod-dual-plane","claim-plasmod-paper","evidence-plasmod-paper","source-plasmod-paper"),
     ("method-plasmod-dual-plane","claim-plasmod-consistency","evidence-plasmod-consistency","source-plasmod-docs"),
@@ -45,7 +51,7 @@ class GrowthAcceptance(unittest.TestCase):
             if rev == GROWTH_REV:
                 self.assertEqual(db.info()["counts"],expected)
                 self.assertEqual(len(current),105)
-                for k,v in before.items(): self.assertEqual(current[k],v)
+                self.assertEqual({k for k,v in before.items() if current[k] != v}, REVIEWED_ALPHA_IDS)
             paths=[]
             matched_methods=[]
             for topic in sorted(k for k,v in current.items() if v["record_type"]=="topic"):
@@ -92,6 +98,22 @@ class GrowthAcceptance(unittest.TestCase):
             self.assertEqual(build(ALPHA,old)["revision"],ALPHA_REV)
             self.assertEqual(KnowledgeDB(ALPHA,old).project_evidence(["method-repeatmem"],ALPHA_REV)["revision"],ALPHA_REV)
             print(f"Expanded data: {len(matched_methods)} methods, {len(paths)} exact paths; independent added-path oracle={len(EXPECTED_NEW_PATHS)}")
+    def test_reviewed_corpus_evidence_and_pins(self):
+        current = records(CORPUS)
+        for row in current.values():
+            if row["record_type"] == "claim" and row["status"] == "supported":
+                self.assertIn("supports", {current[e]["polarity"] for e in row["evidence_ids"]}, row["id"])
+        for eid in ("evidence-repeatmem-code", "evidence-plasmod-consistency",
+                    "evidence-plasmod-latest", "evidence-plasmod-cache", "evidence-plasmod-batch"):
+            self.assertEqual(current[eid]["polarity"], "supports")
+        self.assertEqual(current["source-ir-benchmark"]["url"], "https://arxiv.org/abs/2104.08663v4")
+        self.assertEqual(current["source-ir-benchmark"]["revision"], "arxiv-2104-08663v4")
+        self.assertEqual(current["claim-ir-benchmark"]["version"], "arxiv-2104-08663v4")
+        self.assertIn("a30709fdac939d8bdf5f2c64cfb6f486c81b7141", current["source-sakana-loop"]["revision"])
+        self.assertIn("a30709fdac939d8bdf5f2c64cfb6f486c81b7141", current["source-sakana-loop"]["url"])
+        self.assertTrue(current["evidence-mcp-broker"]["locator"].startswith("Data Types > Tool"))
+        self.assertIn("must treat these as untrusted", current["claim-mcp-broker"]["text"])
+
     def test_projection_output_bound_and_same_count_corruption(self):
         with tempfile.TemporaryDirectory() as d:
             corpus=Path(d)/"corpus.jsonl"; index=Path(d)/"index.sqlite"

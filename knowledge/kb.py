@@ -26,6 +26,22 @@ class IndexIntegrityError(ValueError):
     """The derived index is missing, stale, malformed, or inconsistent; rebuild it."""
 
 
+class CorpusReadError(ValueError):
+    """Canonical source cannot be read."""
+
+
+class RevisionError(ValueError):
+    """Requested revision is invalid or no longer current."""
+
+
+class CursorError(ValueError):
+    """Cursor is malformed, stale, or not bound to this query."""
+
+
+class ProjectionLimitError(ValueError):
+    """The selected evidence projection exceeds its declared bounds."""
+
+
 def json_text(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -58,8 +74,13 @@ def _format(value, kind):
     elif kind == "date-time":
         if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})", value):
             raise ValueError("expected date-time with UTC offset")
+        # Python 3.10 recognizes only 3 or 6 fractional digits; normalize
+        # for validation without rewriting the actual corpus value.
+        value = re.sub(r"\.([0-9]+)", lambda m: "." + m[1][:6].ljust(6, "0"), value)
         datetime.fromisoformat(value.replace("Z", "+00:00").replace("z", "+00:00"))
     elif kind == "uri":
+        if re.search(r"\s", value):
+            raise ValueError("whitespace in URL")
         parts = urlsplit(value)
         if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username is not None:
             raise ValueError("expected an HTTP(S) URL without embedded credentials")
@@ -119,7 +140,7 @@ def _read(path):
     try:
         return path.read_bytes()
     except OSError as exc:
-        raise ValueError(f"cannot read corpus {path}: {exc}") from exc
+        raise CorpusReadError(f"cannot read corpus {path}: {exc}") from exc
 
 
 def _revision(raw):
@@ -279,7 +300,7 @@ def _untoken(value):
             raise ValueError("invalid cursor encoding")
         return result
     except (ValueError, RecursionError, UnicodeError) as exc:
-        raise ValueError("invalid cursor") from exc
+        raise CursorError("invalid cursor") from exc
 
 
 class KnowledgeDB:
@@ -296,7 +317,7 @@ class KnowledgeDB:
     def _open(self, expected_revision=None):
         rev = _revision(_read(self.corpus))
         if expected_revision is not None and expected_revision != rev:
-            raise ValueError("requested revision does not match the current corpus snapshot")
+            raise RevisionError("requested revision does not match the current corpus snapshot")
         if not self.db.is_file():
             raise IndexIntegrityError(f"index missing: {self.db}; run build")
         try:
@@ -376,10 +397,10 @@ class KnowledgeDB:
                 data = _untoken(cursor)
                 anchor = data.pop("after", None)
                 if data != bound:
-                    raise ValueError("cursor does not match corpus revision, topic or filters")
+                    raise CursorError("cursor does not match corpus revision, topic or filters")
                 ids = [record["id"] for record in rows]
                 if anchor not in ids or anchor == ids[-1]:
-                    raise ValueError("cursor anchor is not a valid continuation")
+                    raise CursorError("cursor anchor is not a valid continuation")
                 offset = ids.index(anchor) + 1
             page = rows[offset : offset + limit]
             continuation = _token({**bound, "after": page[-1]["id"]}) if offset + len(page) < len(rows) else None
@@ -393,7 +414,9 @@ class KnowledgeDB:
         if not isinstance(query, str) or not _normal(query):
             raise ValueError("search query must be a non-empty string")
         q = _normal(query)
-        words = re.findall(r"[^\W_]+", q) or [q]
+        # Discard isolated ASCII characters created by punctuation splitting.
+        # Keep the original query when no full terms remain (C++, C#, R&D).
+        words = [w for w in re.findall(r"[^\W_]+", q) if len(w) > 1 or not w.isascii()] or [q]
         with self._open() as (conn, rev):
             owner = self._get(conn, topic, "topic") if topic is not None else None
             selected = []
@@ -418,13 +441,13 @@ class KnowledgeDB:
             coverage = {t["id"]: {"coverage": t["coverage"], "coverage_note": t["coverage_note"]} for t in topics}
             return self._page(
                 [row for _, _, _, row in selected[:limit]], len(selected), rev,
-                topic=topic, query=query, coverage=coverage, ranked=True,
+                topic=topic, query=query, coverage=coverage, ranked=True, search_scope="method_records_only",
             )
 
     def project_evidence(self, method_ids, revision):
         """Exact compact provenance for the supplied method subset; no topic coverage claim."""
         if not isinstance(revision, str) or not re.fullmatch("[0-9a-f]{64}", revision):
-            raise ValueError("invalid requested revision")
+            raise RevisionError("invalid requested revision")
         if (not isinstance(method_ids, (list, tuple)) or not 1 <= len(method_ids) <= 32
                 or not all(isinstance(x, str) and 0 < len(x) <= 256 for x in method_ids)
                 or len(set(method_ids)) != len(method_ids)):
@@ -438,16 +461,20 @@ class KnowledgeDB:
                 methods.append({"id": mid, "topic_id": method["topic_id"]})
                 claim_ids = method["claim_ids"]
                 claim_count += len(claim_ids)
-                if claim_count > 128 or len(set(claim_ids)) != len(claim_ids):
-                    raise ValueError("projection claim cap or duplicate exceeded")
+                if len(set(claim_ids)) != len(claim_ids):
+                    raise IndexIntegrityError("index duplicate claim IDs; run build")
+                if claim_count > 128:
+                    raise ProjectionLimitError("projection claim cap exceeded")
                 for cid in sorted(claim_ids):
                     claim = self._get(conn, cid, "claim")
                     if claim["method_id"] != mid:
                         raise IndexIntegrityError("index claim ownership mismatch; run build")
                     claims[cid] = claim
                     evidence_ids = claim["evidence_ids"]
-                    if len(set(evidence_ids)) != len(evidence_ids) or len(paths) + len(evidence_ids) > 128:
-                        raise ValueError("projection evidence cap or duplicate exceeded")
+                    if len(set(evidence_ids)) != len(evidence_ids):
+                        raise IndexIntegrityError("index duplicate evidence IDs; run build")
+                    if len(paths) + len(evidence_ids) > 128:
+                        raise ProjectionLimitError("projection evidence cap exceeded")
                     for eid in sorted(evidence_ids):
                         evidence = self._get(conn, eid, "evidence")
                         if evidence["claim_id"] != cid:
@@ -464,7 +491,7 @@ class KnowledgeDB:
                        claims=claims, evidence=evidence_records, sources=sources,
                        scope="requested_methods_only")
             if len(json.dumps(out, ensure_ascii=True).encode()) > 48_000:
-                raise ValueError("projection output cap exceeded")
+                raise ProjectionLimitError("projection output cap exceeded")
             return out
 
     def get_method(self, id, revision=None):
@@ -525,4 +552,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # The CLI is a machine-facing UTF-8 JSON interface, independent of locale.
+    sys.stdout.reconfigure(encoding="utf-8")
     raise SystemExit(main())

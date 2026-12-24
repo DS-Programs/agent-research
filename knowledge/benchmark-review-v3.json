@@ -1,0 +1,40 @@
+{
+  "python": "3.12.16",
+  "corpus_revision": "04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c",
+  "corpus_bytes": 33076,
+  "index_bytes": 61440,
+  "build_ms": 5.099,
+  "inventory_recall": 1.0,
+  "covered_methods": 18,
+  "gold_methods": 18,
+  "evidence_id_recall": 1.0,
+  "covered_evidence": 19,
+  "gold_evidence": 19,
+  "measurements": {
+    "list_page_2": {
+      "n": 30,
+      "median_ms": 0.749,
+      "p95_ms": 0.91,
+      "utf8_bytes": 1948
+    },
+    "search_alias": {
+      "n": 30,
+      "median_ms": 0.964,
+      "p95_ms": 1.087,
+      "utf8_bytes": 1529
+    },
+    "get_method": {
+      "n": 30,
+      "median_ms": 0.673,
+      "p95_ms": 0.867,
+      "utf8_bytes": 1018
+    },
+    "get_evidence": {
+      "n": 30,
+      "median_ms": 0.648,
+      "p95_ms": 0.847,
+      "utf8_bytes": 820
+    }
+  },
+  "limitations": "seed corpus, fixed gold; JSON byte size not tokenizer/model context; no model reasoning or internet-wide coverage"
+}

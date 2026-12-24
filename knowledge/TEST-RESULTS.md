@@ -7,7 +7,7 @@
 - Codex CLI `0.172.0-alpha.2` 在隔離臨時 CODEX_HOME 測試 `codex mcp add shared_knowledge -- python3 /absolute/path/mcp_server.py`，`mcp get --json` 確認保存 stdio command/args。此測試只確認 Codex 配置，不宣稱模型已呼叫 MCP。Claude Code CLI 不在測試環境；兩家的真實 coding agent 查詢待驗收。
 - 先前研究結果，包括 RepeatMem/T-MEM、Sakana Code、Harness²、Beyond Recall，已轉為真實 corpus。新發現 [FEB-30](https://arxiv.org/html/2610.22209v1) 將已知事實演進軌跡先於文件生成建模，提出獨立診斷 memory 和下游 QA；將這個設計加入同一 corpus，後續作 holdout 更新測試。
 
-## 延遲、資料量與規模
+## 初始 alpha 歷史延遲、資料量與規模（v2）
 
 實測分開記錄：[seed benchmark](benchmark-results.json)、[synthetic scale](scale-results.json)。
 
@@ -30,7 +30,7 @@ Corpus 33,076 bytes；SQLite 65,536 bytes；build 約 5.5 ms。上述輸出大�
 
 **尚未完成：** 大規模真實 corpus、全網或跨語言語意 recall、獨立 holdout 排名評測、正負 scope 複合過濾、來源歷史快照可重播（初版由 Git SHA 拿到 corpus，未保存所有來源網頁 revision）、實際 coding-agent 模型使用證據的能力、長期並行資料更新與故障恢復、完整防注入評測。版本鎖定和精確證據引用是此 alpha 的主要結果，不是最終安全產品。
 
-## Revision-bound projection, 2026-12-24
+## Historical revision-bound projection, 2026-12-24 (v2)
 
 14/14 passed with the real CLI wire test enabled and official MCP Python SDK
 1.29.0 stdio `project_evidence` test (exact paths and stale revision). Alpha
@@ -56,9 +56,9 @@ end-to-end agent synthesis or cross-provider acceptance tested. Per-request
 verification remains O(n), SQL pagination is unchanged, and the 10k test
 does not enumerate the whole synthetic corpus.
 
-## 2026-12-24 整合後的真實語料及 CLI/MCP 驗收
+## 2026-12-24 歷史整合快照的真實語料及 CLI/MCP 驗收（v2）
 
-新版 corpus SHA256 `259cc713605f2b52161e5f5c1707921c1f9dd4f4f05ea6c1fd9fffb45a2c538c`，共 105 筆（4 topics、22 methods、26 claims、27 evidence、26 sources）。26 筆新增記錄，原先 79 筆逐筆比對完全不變。所有 105 筆通過內建驗證及既有 JSON Schema Draft 2020-12 validator + format checker。範圍仍為 seed。
+當時的 corpus SHA256 `259cc713605f2b52161e5f5c1707921c1f9dd4f4f05ea6c1fd9fffb45a2c538c`，共 105 筆（4 topics、22 methods、26 claims、27 evidence、26 sources）。26 筆新增記錄，原先 79 筆逐筆比對完全不變。所有 105 筆通過內建驗證及既有 JSON Schema Draft 2020-12 validator + format checker。範圍仍為 seed。
 
 17/17 tests 通過（[可重跑測試輸出](test-output-2026-12-24.txt)；含官方 Python MCP SDK 1.29.0 兩組實際 stdio 測試）：固定 12/23 alpha 的 7 方法、8 路徑與原有 18/19 gold 沒有退化；新版本列舉 22/22 方法、27/27 證據路徑，與 canonical 記錄逐筆比對，新增八條路徑另用固定 ID 真值驗收；expanded 真實 MCP 回傳和 CLI core 一致。另驗證舊 revision 不可查詢新索引、舊快照可獨立重建、輸出超限與相同列數的內容變造均 fail closed。這是儲存/查詢/傳輸層的驗收，不是模型理解或答案正確率，也不是完整領域知識的證明。
 
@@ -74,3 +74,19 @@ does not enumerate the whole synthetic corpus.
 ## 2026-12-25 Review #1：F01、F05、F07（索引 v3）
 
 [23/23 tests passed](test-output-review-f01.txt)，含實際 MCP SDK stdio。舊 v2 的人工位元翻轉重現 retrieval total 0–7（正確為 8）且游標為 null。v3 移除獨立 lookup，加上 WITHOUT ROWID 及同一唯讀 transaction 的 SQLite integrity_check；測試翻轉實際資料表 key、kind、topic，以及人工重新加回的 lookup key，結果只有明確失敗或未影響有效資料時的正確結果。BLOB 存儲類型錯誤改為重建提示；同一路徑、hardlink、symlink 不可作為索引目的地。Linux 測試，非 Windows 或大小寫不敏感檔案系統實機驗證。此版仍不承諾抵抗惡意修改索引及 metadata；完整性掃描仍為 O(n)。所有舊 v2 索引必須重建。
+
+## 2026-12-25 Review #1：完整修正驗收（v3，目前版本）
+
+Canonical corpus SHA256 `bfbf5aeb1bcffdf0f6703ca7d974113f5f9977e9ed86c0f2278304e8293cc4cc`。仍為 105 records（4 topics、22 methods、26 claims、27 evidence、26 sources）；相較 12/24 修正 15 筆 record，未新增、刪除 ID。固定 12/23 fixture 未改動，SHA256 `04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c`。105 筆均通過內建與 Draft 2020-12 JSON Schema + FormatChecker。版本精確化：重讀 BEIR v4（舊讀版無證據）及 Sakana 已審閱的 commit；依 MCP 2025-06-18 的 Data Types > Tool 修正 annotation 來源定位。
+
+- Python 3.12.16：[36/36](test-output-2026-12-25-review.txt)；Python 3.10.22：[36/36](test-output-review-py310.txt)，兩者均含 MCP SDK 1.29.0 的真實 stdio/CLI，沒有 skip。以 cp1252 模擬非 UTF-8 locale，Git core.autocrlf=true 模擬 CRLF checkout，hardlink/symlink 測試通過；Windows 實機與大小寫不敏感磁碟未測。
+- F02、F03、F18：使用真實核心斷言錯誤種類與恢復指示；[6 個 mutation](mutation-review-results.json)（各移除 5 種型別錯誤 handler，及移除 BEGIN）逐一使新測試失敗。MCP 工具輸入驗證使用 isError，未知或格式錯誤 protocol request 仍以 JSON-RPC error 回傳。
+- F06、F08、F09、F10、F11、F19：checkout bytes/revision 完全一致；fractional seconds 多種長度與時區；URL 空白拒絕；C++、C#、R&D 缺項不再命中所有方法，但新增相應 alias 可正常命中；短 CJK 別名保留；方法以外的 claim/source 詞彙不會被包裝為全庫無資料。
+
+### v3 重跑 benchmark（不取代歷史 v2 輸出）
+
+[固定歷史 alpha](benchmark-review-v3.json)：18/18 methods、19/19 evidence，30 次中位數 list 0.749 ms、alias search 0.964 ms、get method 0.673 ms、get evidence 0.648 ms。搜尋輸出新增 search_scope，JSON 1,529 bytes。索引 61,440 bytes。
+
+[合成規模](scale-review-v3.json)：100／1,000／10,000 methods 列舉中位數分別 2.30／26.58／249.66 ms，10k index 20,836,352 bytes；物理完整性檢查、全量摘要及 Python 掃描仍在每次查詢執行。
+
+[證據投影](projection-review-v3.json)：固定 alpha 20→5 次呼叫，13.26→4.01 ms；10k 合成方法僅前 8 種，20→5 次呼叫，3,991.50→1,225.43 ms。JSON bytes 與歷史結果相同（16,333→18,210；16,236→17,950）。延遲是獨立重跑的本機量測，不是相同機時或模型 token/推理比較。仍未用真實 Codex／Claude Code 模型執行查詢；完整性驗證與查詢效能仍需規模化設計。

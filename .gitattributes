@@ -1,0 +1,2 @@
+knowledge/*.jsonl text eol=lf
+knowledge/fixtures/*.jsonl text eol=lf

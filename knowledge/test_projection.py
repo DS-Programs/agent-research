@@ -77,6 +77,8 @@ class ProjectionTests(unittest.TestCase):
             self.assertFalse(matches(bad),mode)
 
     def test_one_transaction_and_rejections(self):
+        with self.db._open() as (conn, _):
+            self.assertTrue(conn.in_transaction)
         with patch.object(self.db,"_open", wraps=self.db._open) as opened:
             self.assertTrue(matches(self.db.project_evidence(METHODS,PIN)))
             opened.assert_called_once_with(PIN)

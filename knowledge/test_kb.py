@@ -34,7 +34,7 @@ class Acceptance(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.corpus=Path(self.tmp.name)/"c.jsonl";self.corpus.write_bytes(CORPUS.read_bytes())
         self.index=Path(self.tmp.name)/"db.sqlite"
-        self.records=[json.loads(l) for l in self.corpus.read_text().splitlines()]
+        self.records=[json.loads(l) for l in self.corpus.read_text(encoding="utf-8").splitlines()]
         self.revision=build(self.corpus,self.index)["revision"]
         self.db=KnowledgeDB(self.corpus,self.index)
 
@@ -142,7 +142,7 @@ class Acceptance(unittest.TestCase):
 
     def test_cli_json_and_fail_closed(self):
         def cli(*args):
-            return subprocess.run([sys.executable,str(HERE/"kb.py"),"--corpus",str(self.corpus),"--db",str(self.index),*args],capture_output=True,text=True,timeout=10)
+            return subprocess.run([sys.executable,str(HERE/"kb.py"),"--corpus",str(self.corpus),"--db",str(self.index),*args],capture_output=True,text=True,encoding="utf-8",timeout=10)
         r=cli("list-methods","topic-evidence","--limit","2")
         self.assertEqual(r.returncode,0)
         self.assertEqual(json.loads(r.stdout)["total"],5)
