@@ -2,7 +2,7 @@
 import json, statistics, time, tempfile, platform
 from pathlib import Path
 from kb import KnowledgeDB, build
-from test_kb import GOLD, GOLD_EVIDENCE
+from test_kb import GOLD, GOLD_EVIDENCE, CORPUS
 ROOT=Path(__file__).resolve().parent
 def measure(fn,n=30):
     times=[];payload=None
@@ -12,7 +12,7 @@ def measure(fn,n=30):
             "utf8_bytes":len(json.dumps(payload,ensure_ascii=False,separators=(",",":")).encode())}
 with tempfile.TemporaryDirectory() as d:
     db_path=Path(d)/"index.sqlite"
-    corpus=ROOT/"corpus.jsonl"
+    corpus=CORPUS
     t=time.perf_counter_ns(); rev=build(corpus,db_path)["revision"]; build_ms=(time.perf_counter_ns()-t)/1e6
     db=KnowledgeDB(corpus,db_path)
     found=set();evidence=set()

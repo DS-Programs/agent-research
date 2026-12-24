@@ -29,3 +29,44 @@ Corpus 33,076 bytes；SQLite 65,536 bytes；build 約 5.5 ms。上述輸出大�
 合成 10,000 methods = 40,001 records、16.4 MB corpus / 22.6 MB index，五次查詢中位數，無語意檢索品質主張。整個 corpus 與索引 integrity 檢查是 O(n) 且每次重作，lexical query 亦掃描；這是明確的下一個規模瓶頸。建議引入原子發布的版本 manifest、可信 checkpoint/index 檔案指紋或 read session、獨立按頁列舉投影、可重建全文倒排索引與 integrity 回歸測試，保留壞索引 fail closed。
 
 **尚未完成：** 大規模真實 corpus、全網或跨語言語意 recall、獨立 holdout 排名評測、正負 scope 複合過濾、來源歷史快照可重播（初版由 Git SHA 拿到 corpus，未保存所有來源網頁 revision）、實際 coding-agent 模型使用證據的能力、長期並行資料更新與故障恢復、完整防注入評測。版本鎖定和精確證據引用是此 alpha 的主要結果，不是最終安全產品。
+
+## Revision-bound projection, 2026-12-24
+
+14/14 passed with the real CLI wire test enabled and official MCP Python SDK
+1.29.0 stdio `project_evidence` test (exact paths and stale revision). Alpha
+oracle pinned to corpus SHA-256
+`04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c`.
+Seven methods, eight exact evidence paths and locator/source revision equality;
+omission, duplicate, misbound claim, wrong source and stale revision rejected
+by the oracle. The implementation also rejected deleted index data, unknown
+methods, duplicate or oversized method lists, and a stale request.
+
+| Fixture | Baseline → projection calls | UTF-8 JSON response bytes | Median ms |
+|---|---:|---:|---:|
+| Pinned alpha retrieval topic (all 7 methods) | 20 → 5 | 16,333 → 18,210 | 12.29 → 3.70 |
+| 10,000 synthetic methods (first 8 only) | 20 → 5 | 16,236 → 17,950 | 3,937.82 → 1,133.71 |
+
+Three local API iterations per variant. Counts include four unchanged list
+calls and either 16 claim/evidence getters or one projection. Bytes exclude
+MCP framing and are not token counts. Paths and full claim, evidence and source
+records matched the old getters in both fixtures, excluding repeated corpus
+revision fields. Explicit paths made the new response larger. RepeatMem claim
+text, relation, evidence, and source URLs were tested. No model calls, ranking quality,
+end-to-end agent synthesis or cross-provider acceptance tested. Per-request
+verification remains O(n), SQL pagination is unchanged, and the 10k test
+does not enumerate the whole synthetic corpus.
+
+## 2026-12-24 整合後的真實語料及 CLI/MCP 驗收
+
+新版 corpus SHA256 `259cc713605f2b52161e5f5c1707921c1f9dd4f4f05ea6c1fd9fffb45a2c538c`，共 105 筆（4 topics、22 methods、26 claims、27 evidence、26 sources）。26 筆新增記錄，原先 79 筆逐筆比對完全不變。所有 105 筆通過內建驗證及既有 JSON Schema Draft 2020-12 validator + format checker。範圍仍為 seed。
+
+17/17 tests 通過（[可重跑測試輸出](test-output-2026-12-24.txt)；含官方 Python MCP SDK 1.29.0 兩組實際 stdio 測試）：固定 12/23 alpha 的 7 方法、8 路徑與原有 18/19 gold 沒有退化；新版本列舉 22/22 方法、27/27 證據路徑，與 canonical 記錄逐筆比對，新增八條路徑另用固定 ID 真值驗收；expanded 真實 MCP 回傳和 CLI core 一致。另驗證舊 revision 不可查詢新索引、舊快照可獨立重建、輸出超限與相同列數的內容變造均 fail closed。這是儲存/查詢/傳輸層的驗收，不是模型理解或答案正確率，也不是完整領域知識的證明。
+
+### 新增研究如何影響 M1
+
+- [Plasmod 論文 v1](https://arxiv.org/html/2612.07772v1) 與 [指定 Git 版本官方設計筆記](https://github.com/CodeSoul-co/Plasmod/blob/459d2f6c5f58286faa7e457de0c5a92ab326e55d/docs/en/06-retrieval-query-and-evidence.md)：正典資料與搜尋索引分離後，必須有一致性、可見性與缺漏偵測。靜態原始碼確認 [assembler](https://github.com/CodeSoul-co/Plasmod/blob/459d2f6c5f58286faa7e457de0c5a92ab326e55d/src/internal/evidence/assembler.go#L311-L324) 只取最新版本， [batch schema](https://github.com/CodeSoul-co/Plasmod/blob/459d2f6c5f58286faa7e457de0c5a92ab326e55d/src/internal/schemas/vector_batch_query.go#L13-L47) 是 warm vector top-k，而非完整證據批次；文件明列無統一 cache 版本失效、無歷史有效時點 resolver、無持續 projection divergence scanner。這些限制提醒 M1 的批次 API 不應只回搜尋結果或未驗證 cache，保留足以解讀、引用的完整 record。未執行 Plasmod 或主張其效能。
+- [Apache Iceberg 1.10.0 Historical Tags](https://iceberg.apache.org/docs/1.10.0/branching/#historical-tags)：歷史參照和生命週期不是同一件事；先明確保留 revision，下一步建立可驗證的索引 manifest/retention，不假設永遠保留，不引入 Iceberg 依賴。
+- [W3C PROV-Constraints](https://www.w3.org/TR/2013/REC-prov-constraints-20130430/#generation-precedes-invalidation)：來源版本的產生與失效事件可驗序，卻不能自動判斷真偽。下一步針對 claim 適用版本、有效時間、紀錄時間與有類型的對立/取代關係建立測試，不破壞歷史紀錄。
+- [Beyond Hallucinated References v1](https://arxiv.org/html/2612.14537v1)：作者報告在三個資料集、四模型中，增量檢索深度不一致地提升結果；明確將 oracle-evidence 實驗留待後續。M1 因而分開評測已知完整路徑是否找齊、引用是否正確以及給定真值資料後的解讀。今日只驗前兩項的資料層，不聲稱完成模型測試。
+
+下一步：固定真值的整合任務已可重跑；提升可驗證快照、SQL 分頁與 lexical index 效能，將獨立 evidence oracle 餵給有授權的 coding model 以比較實際查詢/解讀；未來可增加按需投影減少 JSON/context，但不得拿掉語意證據再宣稱效能勝利。

@@ -264,11 +264,12 @@ def _untoken(value):
 class KnowledgeDB:
     """Existing derived index. Requires the canonical corpus and never builds on read."""
 
-    def __init__(self, corpus: Path, db: Path):
+    def __init__(self, corpus: Path, db: Path, *, eager=True):
         self.corpus = Path(corpus)
         self.db = Path(db)
-        with self._open():
-            pass
+        if eager:
+            with self._open():
+                pass
 
     @contextmanager
     def _open(self, expected_revision=None):
@@ -394,6 +395,52 @@ class KnowledgeDB:
                 topic=topic, query=query, coverage=coverage, ranked=True,
             )
 
+    def project_evidence(self, method_ids, revision):
+        """Exact compact provenance for the supplied method subset; no topic coverage claim."""
+        if not isinstance(revision, str) or not re.fullmatch("[0-9a-f]{64}", revision):
+            raise ValueError("invalid requested revision")
+        if (not isinstance(method_ids, (list, tuple)) or not 1 <= len(method_ids) <= 32
+                or not all(isinstance(x, str) and 0 < len(x) <= 256 for x in method_ids)
+                or len(set(method_ids)) != len(method_ids)):
+            raise ValueError("expected 1–32 distinct method IDs")
+        with self._open(revision) as (conn, rev):
+            methods, paths = [], []
+            claims, evidence_records, sources = {}, {}, {}
+            claim_count = 0
+            for mid in sorted(method_ids):
+                method = self._get(conn, mid, "method")
+                methods.append({"id": mid, "topic_id": method["topic_id"]})
+                claim_ids = method["claim_ids"]
+                claim_count += len(claim_ids)
+                if claim_count > 128 or len(set(claim_ids)) != len(claim_ids):
+                    raise ValueError("projection claim cap or duplicate exceeded")
+                for cid in sorted(claim_ids):
+                    claim = self._get(conn, cid, "claim")
+                    if claim["method_id"] != mid:
+                        raise ValueError("index claim ownership mismatch")
+                    claims[cid] = claim
+                    evidence_ids = claim["evidence_ids"]
+                    if len(set(evidence_ids)) != len(evidence_ids) or len(paths) + len(evidence_ids) > 128:
+                        raise ValueError("projection evidence cap or duplicate exceeded")
+                    for eid in sorted(evidence_ids):
+                        evidence = self._get(conn, eid, "evidence")
+                        if evidence["claim_id"] != cid:
+                            raise ValueError("index evidence ownership mismatch")
+                        evidence_records[eid] = evidence
+                        sid = evidence["source_id"]
+                        if sid not in sources:
+                            sources[sid] = self._get(conn, sid, "source")
+                        source = sources[sid]
+                        paths.append(dict(method_id=mid, claim_id=cid, evidence_id=eid,
+                                          source_id=source["id"], locator=evidence["locator"],
+                                          source_revision=source["revision"]))
+            out = dict(revision=rev, methods=methods, paths=paths,
+                       claims=claims, evidence=evidence_records, sources=sources,
+                       scope="requested_methods_only")
+            if len(json.dumps(out, ensure_ascii=True).encode()) > 48_000:
+                raise ValueError("projection output cap exceeded")
+            return out
+
     def get_method(self, id, revision=None):
         with self._open(revision) as (conn, rev):
             return {**self._get(conn, id, "method"), "revision": rev}
@@ -429,6 +476,9 @@ def main(argv=None):
         getter = sub.add_parser(command)
         getter.add_argument("id")
         getter.add_argument("--revision", help="required corpus revision from a prior response")
+    project = sub.add_parser("project-evidence")
+    project.add_argument("method_ids", nargs="+")
+    project.add_argument("--revision", required=True)
     args = cli.parse_args(argv)
     options = vars(args).copy()
     for key in ("command", "corpus", "db"):
@@ -439,7 +489,7 @@ def main(argv=None):
         elif args.command == "validate":
             result = validate(args.corpus)
         else:
-            db = KnowledgeDB(args.corpus, args.db)
+            db = KnowledgeDB(args.corpus, args.db, eager=args.command != "project-evidence")
             result = getattr(db, args.command.replace("-", "_"))(**options)
         print(json_text(result))
     except (ValueError, KeyError, OSError, sqlite3.Error) as exc:

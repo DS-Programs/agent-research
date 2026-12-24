@@ -1,6 +1,6 @@
 # Agent Runtime 產品路線圖
 
-更新：2026-12-23（Asia/Taipei）。使用者明確將**可獨立使用的共用知識庫列為第一優先**，先接現有 Coding Agent，不等待自有 Harness。本文件定義目標架構、依賴關係、驗收標準及下一步；未通過驗收的功能不標記為已完成。研究記錄與此路線圖分開保存。
+更新：2026-12-24（Asia/Taipei）。使用者明確將**可獨立使用的共用知識庫列為第一優先**，先接現有 Coding Agent，不等待自有 Harness。本文件定義目標架構、依賴關係、驗收標準及下一步；未通過驗收的功能不標記為已完成。研究記錄與此路線圖分開保存。
 
 ## 產品願景
 
@@ -115,12 +115,13 @@ CLI / scheduler / event ingress
 
 ## 目前交付及下一步
 
-**M1 alpha 2026-12-23：整合驗證。** [使用說明](knowledge/README.md)，[資料契約](knowledge/corpus.schema.json)，[固定驗收](knowledge/test_kb.py)，[實測](knowledge/TEST-RESULTS.md)。
+**M1 alpha 2026-12-24：新增批次證據查詢及擴充語料。** [使用說明](knowledge/README.md)，[資料契約](knowledge/corpus.schema.json)，[固定驗收](knowledge/test_kb.py)，[實測](knowledge/TEST-RESULTS.md)。
 
-- 已完成初版 79 筆版本化 canonical JSONL（4 個 topic、18 種 method、19 筆 claim／evidence／source 各一組）；範圍明確標成 seed。Python 標準庫 SQLite v2，從確定版本重建，驗證索引完整性及資料版本；CLI 與七個唯讀 MCP 工具共用 core。
+- 已完成 105 筆版本化 canonical JSONL（4 個 topic、22 種 method、26 筆 claim、27 筆 evidence、26 筆 source）；範圍明確標成 seed。Python 標準庫 SQLite v2，從確定版本重建，驗證索引完整性及資料版本；CLI 與八個唯讀 MCP 工具共用 core。
 - 固定 gold 的 18/18 方法與 19/19 證據可完整列舉、短 CJK exact alias、scope 過濾、跨 topic／變版游標拒絕、索引缺列拒絕。官方 Python MCP SDK 的最新實際本機測試通過；Codex CLI 配置可寫入並讀回隔離設定，不代表已讓真實 Codex 或 Claude 模型呼叫工具。
+- 新增：`project_evidence` 以確定版本、明確方法 ID 批次查詢完整證據路徑並接受上限約束；不把 ranking 當列舉。舊 alpha 固定驗收與新 corpus 分別測試；詳見 [測試結果](knowledge/TEST-RESULTS.md)。Plasmod 原始碼與其文件的限制、Iceberg 保留快照、W3C provenance 排序及 citation verification 研究已轉為同一 corpus 的獨立證據鏈。
 - 尚待：大 corpus 的可擴展索引、實際外部來源增量匯入及歷史 revision 管理、同名異物與正負範圍更完整的查詢、獨立 holdout 排名評測、既有 Agent 真實查詢驗證。先讓使用者用現有 Coding Agent 試用，不要求換 Harness。
-- 下一步把研究新增資料走同一個 schema 驗證、Git 版本化、索引重建及證據比對；規模測試找出 O(n) 完整檢查及 Python 掃描成本，再以可驗證 manifest／詞彙索引取代，不能犧牲缺漏偵測。用 FEB-30 的 trajectory-first 設計作擴充驗收，不另開孤立原型。
+- 新增資料已走同一個 schema、Git canonical 與獨立證據比對；下一步減少單次 O(n) 完整檢查與 Python 全掃描成本，改為可驗證快照及 SQL 分頁／詞彙索引，不能犧牲缺漏偵測；將版本與 scope 的正負條件、舊版有效時間及有類型的衝突關係加入查詢契約。用 FEB-30 的 trajectory-first 設計作擴充驗收，不另開孤立原型。
 - M1 進入可用 beta、充分實測後，再進 M2 組合 runtime adapters 與既有原型。
 
 ## 日常研究與進度制度

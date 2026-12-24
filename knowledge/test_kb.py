@@ -1,6 +1,7 @@
 """Acceptance tests against a hand-listed public research corpus and synthetic history."""
 import hashlib
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -10,7 +11,7 @@ from pathlib import Path
 from kb import KnowledgeDB, build, validate
 
 HERE = Path(__file__).resolve().parent
-CORPUS = HERE / "corpus.jsonl"
+CORPUS = Path(os.environ.get("KB_ALPHA_CORPUS", HERE / "fixtures" / "alpha-2026-12-23.jsonl"))
 GOLD = {
     "topic-retrieval": {"method-snapshot-list", "method-postgres-text", "method-cjk-alias",
                         "method-hybrid-rank", "method-contextual-retrieval", "method-ir-benchmark",

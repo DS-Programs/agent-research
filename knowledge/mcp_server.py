@@ -31,6 +31,9 @@ TOOLS = {
     "get_method": ("Read a method by ID.", {"id": string(), "revision": REVISION}, ["id"]),
     "get_evidence": ("Read evidence by ID.", {"id": string(), "revision": REVISION}, ["id"]),
     "get_claim": ("Read a claim by ID.", {"id": string(), "revision": REVISION}, ["id"]),
+    "project_evidence": ("Exact compact evidence paths for supplied methods at a pinned revision.",
+        {"method_ids": {"type": "array", "items": string(), "minItems": 1, "maxItems": 32, "uniqueItems": True},
+         "revision": REVISION}, ["method_ids", "revision"]),
     "info": ("Read metadata about the active index.", {}, []),
 }
 
@@ -56,6 +59,11 @@ def arguments(value, spec):
                 raise ValueError("invalid string argument")
             if "pattern" in rule and not re.fullmatch(rule["pattern"], val):
                 raise ValueError("invalid revision argument")
+        elif rule["type"] == "array":
+            if (not isinstance(val, list) or not rule["minItems"] <= len(val) <= rule["maxItems"]
+                    or not all(isinstance(x, str) and x.strip() and len(x) <= rule["items"]["maxLength"] for x in val)
+                    or len(set(val)) != len(val)):
+                raise ValueError("invalid bounded array argument")
         elif type(val) is not int or not rule["minimum"] <= val <= rule["maximum"]:
             raise ValueError("invalid integer argument")
     return value

@@ -1,0 +1,20 @@
+test_cli_json_and_fail_closed (test_kb.Acceptance.test_cli_json_and_fail_closed) ... ok
+test_complete_inventory_and_evidence_access (test_kb.Acceptance.test_complete_inventory_and_evidence_access) ... ok
+test_distinct_scope_and_versions (test_kb.Acceptance.test_distinct_scope_and_versions) ... ok
+test_failed_import_keeps_index_and_missing_is_error (test_kb.Acceptance.test_failed_import_keeps_index_and_missing_is_error) ... ok
+test_ranked_search_short_alias_scope_and_topk (test_kb.Acceptance.test_ranked_search_short_alias_scope_and_topk) ... ok
+test_stale_cursor_and_index_integrity (test_kb.Acceptance.test_stale_cursor_and_index_integrity) ... ok
+test_real_cli (test_mcp.IntegrationTest.test_real_cli) ... ok
+test_lifecycle_and_data_only (test_mcp.WireTest.test_lifecycle_and_data_only) ... ok
+test_oversize_frame_recovery_and_version_negotiation (test_mcp.WireTest.test_oversize_frame_recovery_and_version_negotiation) ... ok
+test_protocol_errors_and_execution_errors (test_mcp.WireTest.test_protocol_errors_and_execution_errors) ... ok
+test_revision_guard (test_mcp.WireTest.test_revision_guard) ... ok
+test_exact_cli_and_negative_oracle (test_projection.ProjectionTests.test_exact_cli_and_negative_oracle) ... ok
+test_one_transaction_and_rejections (test_projection.ProjectionTests.test_one_transaction_and_rejections) ... ok
+test_official_stdio_client (test_sdk.SDKIntegration.test_official_stdio_client) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.876s
+
+OK
+Official MCP SDK 1.29.0 real index, all topic pages and pinned getters verified

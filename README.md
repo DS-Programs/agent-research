@@ -6,7 +6,9 @@
 
 - [Agent Runtime 產品路線圖](ROADMAP.md)：整合架構、原型回收、里程碑、驗收條件與目前優先工作。**M1 第一優先：獨立共用知識庫**，先供 Codex、Claude Code 等現有 Agent 透過 CLI/MCP 使用；自有 Runtime 為 M2。已交付可本機執行的 M1 alpha；完整性限初始 corpus、跨 Agent 模型實測與規模化尚待驗收。
 
-- [共用知識庫 M1 alpha（快速起步、CLI、MCP）](knowledge/README.md)：18 種研究方法、19 組證據，標準庫本機建索引及查詢；固定真值、官方 MCP SDK 與版本鎖定驗收。現有 Codex/Claude Code 可配置，真實模型查詢尚未驗證。
+- [共用知識庫 M1 alpha（快速起步、CLI、MCP）](knowledge/README.md)：22 種研究方法、27 筆證據，標準庫本機建索引及查詢；固定真值、批次證據查詢、官方 MCP SDK 與版本鎖定驗收。現有 Codex/Claude Code 可配置，真實模型查詢尚未驗證。
+
+- [M1 證據批次查詢與可重現驗收](knowledge/TEST-RESULTS.md)：以同一 revision 列舉、成批取得證據，分開驗證資料完整性與模型判讀；擴充實際研究 corpus。
 
 ## 成果索引
 

@@ -19,17 +19,18 @@ def run(fn,n=5):
     for _ in range(n):
         t=time.perf_counter_ns();fn();vals.append((time.perf_counter_ns()-t)/1e6)
     return round(statistics.median(vals),2)
-out=[]
-with tempfile.TemporaryDirectory() as d:
-    p=Path(d)/"corpus.jsonl";idx=Path(d)/"db.sqlite"
-    for n in (100,1000,10000):
-        p.write_text(corpus(n),encoding="utf-8")
-        t=time.perf_counter_ns();build(p,idx);build_ms=round((time.perf_counter_ns()-t)/1e6,2)
-        db=KnowledgeDB(p,idx); r=db.list_methods("topic-scale",limit=2)
-        assert r["total"]==n and len(r["items"])==2
-        assert db.search("alias-0",limit=1)["items"][0]["id"]=="method-scale-00000"
-        out.append(dict(methods=n,records=1+4*n,corpus_bytes=p.stat().st_size,index_bytes=idx.stat().st_size,
-                        build_ms=build_ms,median_list_page_2_ms=run(lambda:db.list_methods("topic-scale",limit=2)),
-                        median_search_ms=run(lambda:db.search("alias-0",limit=1)),
-                        median_get_ms=run(lambda:db.get_method("method-scale-00000"))))
-print(json.dumps({"synthetic":True,"runs_per_query":5,"results":out,"note":"Duplicate-shaped synthetic rows, no semantic quality measurement. Each query rechecks full normalized index digest and scans methods in Python; not production scaling."},indent=2))
+if __name__ == "__main__":
+    out=[]
+    with tempfile.TemporaryDirectory() as d:
+        p=Path(d)/"corpus.jsonl";idx=Path(d)/"db.sqlite"
+        for n in (100,1000,10000):
+            p.write_text(corpus(n),encoding="utf-8")
+            t=time.perf_counter_ns();build(p,idx);build_ms=round((time.perf_counter_ns()-t)/1e6,2)
+            db=KnowledgeDB(p,idx); r=db.list_methods("topic-scale",limit=2)
+            assert r["total"]==n and len(r["items"])==2
+            assert db.search("alias-0",limit=1)["items"][0]["id"]=="method-scale-00000"
+            out.append(dict(methods=n,records=1+4*n,corpus_bytes=p.stat().st_size,index_bytes=idx.stat().st_size,
+                            build_ms=build_ms,median_list_page_2_ms=run(lambda:db.list_methods("topic-scale",limit=2)),
+                            median_search_ms=run(lambda:db.search("alias-0",limit=1)),
+                            median_get_ms=run(lambda:db.get_method("method-scale-00000"))))
+    print(json.dumps({"synthetic":True,"runs_per_query":5,"results":out,"note":"Duplicate-shaped synthetic rows, no semantic quality measurement. Each query rechecks full normalized index digest and scans methods in Python; not production scaling."},indent=2))

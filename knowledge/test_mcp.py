@@ -49,7 +49,7 @@ class WireTest(unittest.TestCase):
         self.assertEqual(b["result"]["protocolVersion"], "2025-11-25")
         tools = c["result"]["tools"]
         self.assertEqual({x["name"] for x in tools}, {"list_topics", "info", "list_methods",
-                                                     "search", "get_method", "get_claim", "get_evidence"})
+                                                     "search", "get_method", "get_claim", "get_evidence", "project_evidence"})
         self.assertTrue(all(x["annotations"]["readOnlyHint"] for x in tools))
         provided = d["result"]
         self.assertEqual(json.loads(provided["content"][0]["text"]), provided["structuredContent"])

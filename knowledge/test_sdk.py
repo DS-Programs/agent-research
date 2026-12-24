@@ -8,7 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from kb import build, KnowledgeDB
-from test_kb import GOLD
+from test_kb import GOLD, CORPUS
+from test_projection import METHODS, matches
 
 ROOT=Path(__file__).resolve().parent
 
@@ -20,7 +21,7 @@ class SDKIntegration(unittest.TestCase):
         async def run():
             with tempfile.TemporaryDirectory() as d:
                 p=Path(d)/"kb.sqlite"
-                corpus=ROOT/"corpus.jsonl"; rev=build(corpus,p)["revision"]
+                corpus=CORPUS; rev=build(corpus,p)["revision"]
                 db=KnowledgeDB(corpus,p)
                 server=StdioServerParameters(command=sys.executable,
                     args=[str(ROOT/"mcp_server.py"),"--corpus",str(corpus),"--db",str(p)])
@@ -29,7 +30,7 @@ class SDKIntegration(unittest.TestCase):
                         init=await s.initialize()
                         self.assertEqual(init.protocolVersion,"2025-11-25")
                         tools=(await s.list_tools()).tools
-                        self.assertEqual({t.name for t in tools},{"info","list_topics","list_methods","search","get_method","get_claim","get_evidence"})
+                        self.assertEqual({t.name for t in tools},{"info","list_topics","list_methods","search","get_method","get_claim","get_evidence","project_evidence"})
                         self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
                         async def call(name,args):
                             r=await s.call_tool(name,args)
@@ -51,6 +52,8 @@ class SDKIntegration(unittest.TestCase):
                             bad=await s.call_tool(tool,{"id":id_,"revision":"0"*64})
                             self.assertTrue(bad.isError)
                         self.assertEqual(await call("search",{"query":"別名","limit":1}),db.search("別名",limit=1))
+                        self.assertTrue(matches(await call("project_evidence",{"method_ids":METHODS,"revision":rev})))
+                        self.assertTrue((await s.call_tool("project_evidence",{"method_ids":METHODS,"revision":"0"*64})).isError)
             print("Official MCP SDK",importlib.metadata.version("mcp"),"real index, all topic pages and pinned getters verified")
         asyncio.run(run())
 
