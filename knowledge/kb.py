@@ -17,9 +17,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
-FORMAT = "knowledge-sqlite-v2"
+FORMAT = "knowledge-sqlite-v3"
 ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 STATUS = {"current", "experimental", "historical"}
+
+
+class IndexIntegrityError(ValueError):
+    """The derived index is missing, stale, malformed, or inconsistent; rebuild it."""
 
 
 def json_text(value):
@@ -195,15 +199,30 @@ def _info(revision, records):
 
 def _index_digest(rows):
     digest = hashlib.sha256()
-    for row in rows:  # Include lookup columns, not only the JSON payload.
+    for row in rows:  # Include query columns, not only the JSON payload.
+        id_, kind, topic, body = row
+        if (not isinstance(id_, str) or not isinstance(kind, str)
+                or (topic is not None and not isinstance(topic, str))
+                or not isinstance(body, str)):
+            raise IndexIntegrityError("index records contain invalid storage types; run build")
         digest.update(json_text(tuple(row)).encode("utf-8") + b"\n")
     return digest.hexdigest()
 
 
-def build(corpus, db):
-    corpus, db = Path(corpus), Path(db)
+def _check_distinct_paths(corpus, db):
     if corpus.resolve() == db.resolve():
         raise ValueError("corpus and DB must be different paths")
+    try:
+        same_file = corpus.samefile(db)
+    except FileNotFoundError:
+        return  # A new destination is allowed.
+    if same_file:
+        raise ValueError("corpus and DB must be different paths")
+
+
+def build(corpus, db):
+    corpus, db = Path(corpus), Path(db)
+    _check_distinct_paths(corpus, db)
     raw = _read(corpus)
     records = _validate(raw)
     rev = _revision(raw)
@@ -217,11 +236,12 @@ def build(corpus, db):
         os.close(fd)
         with closing(sqlite3.connect(temp)) as conn, conn:
             conn.executescript("""
-                CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE meta (
+                    key TEXT PRIMARY KEY, value TEXT NOT NULL
+                ) WITHOUT ROWID;
                 CREATE TABLE records (
                     id TEXT PRIMARY KEY, kind TEXT NOT NULL, topic TEXT, body TEXT NOT NULL
-                );
-                CREATE INDEX lookup ON records(kind, topic, id);
+                ) WITHOUT ROWID;
             """)
             conn.executemany("INSERT INTO meta VALUES(?, ?)", [
                 ("revision", rev), ("format", FORMAT), ("row_count", str(len(rows))),
@@ -230,6 +250,7 @@ def build(corpus, db):
             conn.executemany("INSERT INTO records VALUES(?, ?, ?, ?)", rows)
         if _revision(_read(corpus)) != rev:
             raise ValueError("corpus changed during index build; retry")
+        _check_distinct_paths(corpus, db)
         os.replace(temp, db)
     finally:
         Path(temp).unlink(missing_ok=True)
@@ -277,26 +298,31 @@ class KnowledgeDB:
         if expected_revision is not None and expected_revision != rev:
             raise ValueError("requested revision does not match the current corpus snapshot")
         if not self.db.is_file():
-            raise ValueError(f"index missing: {self.db}; run build")
+            raise IndexIntegrityError(f"index missing: {self.db}; run build")
         try:
             # Named read-only file, pinned sqlite transaction to avoid mixed-query snapshots.
             with closing(sqlite3.connect(self.db.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
                 conn.execute("PRAGMA query_only=ON")
                 conn.execute("BEGIN")
+                # No independent secondary index or rowid lookup can bypass the
+                # digest-checked logical rows. Check SQLite's physical structure
+                # too, under the same read transaction as the actual query.
+                if conn.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                    raise IndexIntegrityError("index SQLite integrity check failed; run build")
                 meta = dict(conn.execute("SELECT key, value FROM meta"))
                 if meta.get("format") != FORMAT:
-                    raise ValueError("unsupported index format; run build")
+                    raise IndexIntegrityError("unsupported index format; run build")
                 if meta.get("revision") != rev:
-                    raise ValueError("index is stale; run build")
+                    raise IndexIntegrityError("index is stale; run build")
                 count, = conn.execute("SELECT count(*) FROM records").fetchone()
                 rows = conn.execute("SELECT id, kind, topic, body FROM records ORDER BY id")
                 if str(count) != meta.get("row_count") or _index_digest(rows) != meta.get("records_digest"):
-                    raise ValueError("index records do not match the built snapshot; run build")
+                    raise IndexIntegrityError("index records do not match the built snapshot; run build")
                 if not conn.execute("SELECT 1 FROM records WHERE kind='topic' LIMIT 1").fetchone():
-                    raise ValueError("index has no topics; run build")
+                    raise IndexIntegrityError("index has no topics; run build")
                 yield conn, rev
         except sqlite3.Error as exc:
-            raise ValueError(f"cannot read index: {exc}; run build") from exc
+            raise IndexIntegrityError(f"cannot read index: {exc}; run build") from exc
 
     @staticmethod
     def _rows(conn, kind, topic=None):
@@ -417,7 +443,7 @@ class KnowledgeDB:
                 for cid in sorted(claim_ids):
                     claim = self._get(conn, cid, "claim")
                     if claim["method_id"] != mid:
-                        raise ValueError("index claim ownership mismatch")
+                        raise IndexIntegrityError("index claim ownership mismatch; run build")
                     claims[cid] = claim
                     evidence_ids = claim["evidence_ids"]
                     if len(set(evidence_ids)) != len(evidence_ids) or len(paths) + len(evidence_ids) > 128:
@@ -425,7 +451,7 @@ class KnowledgeDB:
                     for eid in sorted(evidence_ids):
                         evidence = self._get(conn, eid, "evidence")
                         if evidence["claim_id"] != cid:
-                            raise ValueError("index evidence ownership mismatch")
+                            raise IndexIntegrityError("index evidence ownership mismatch; run build")
                         evidence_records[eid] = evidence
                         sid = evidence["source_id"]
                         if sid not in sources:

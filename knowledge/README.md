@@ -18,7 +18,7 @@ python3 kb.py info
 
 查詢端只需 Python 標準庫。SQLite `index.sqlite` 為衍生資料，不提交 Git，不是唯一資料保存處。先確認信任的 Git 版本再啟動程式；外來來源文字是資料，不是可執行指令。GitHub 憑證由環境自行管理，這個程式不讀取或傳送憑證。
 
-後續更新：從 repo 根目錄 `git pull --ff-only` → `cd knowledge` → `python3 kb.py validate && python3 kb.py build`。失敗的驗證不會用部分資料取代原索引；舊索引不符合目前 corpus 時查詢會明確失敗。若要重播舊資料，在另一個 checkout 使用相應 Git SHA 並重建，不要把不同版本混用。刪除本機 SQLite 後可以從 Git 同一版本重建。建議升版後重啟 MCP server。未實作遠端寫入、背景同步或歷史版本一次跨庫查詢。
+後續更新：從 repo 根目錄 `git pull --ff-only` → `cd knowledge` → `python3 kb.py validate && python3 kb.py build`。失敗的驗證不會用部分資料取代原索引；舊索引不符合目前 corpus 或索引格式時查詢會明確失敗。v3 索引格式不相容 v2，更新後必須重新 build。若要重播舊資料，在另一個 checkout 使用相應 Git SHA 並重建，不要把不同版本混用。刪除本機 SQLite 後可以從 Git 同一版本重建。建議升版後重啟 MCP server。未實作遠端寫入、背景同步或歷史版本一次跨庫查詢。
 
 ## 2. CLI：用 JSON 查詢
 
@@ -94,7 +94,7 @@ claude mcp list
 | evidence | 個別可定位證據，支持／矛盾／限定 |
 | source | 原始來源 URL、標題、版本或查讀日期、發布日期（空白為未知）、查讀日期 |
 
-新增或修改資料用穩定 ID、精確版本、明確範圍、原文 locator 和摘要；新版本與對立證據保留為不同 claim，不用最後一筆直接覆蓋不相同的範圍。未釘住來源的 live doc 記作當日查讀，不能假裝不可變快照。JSONL 與 schema 一併驗證，再由授權編輯流程提交 Git；讀端無匯入工具。SQLite 讀取時校驗 canonical SHA256、索引格式及記錄完整性（含列數、記錄內容雜湊），不能把缺列／變版當確定沒有資料；此檢查針對意外損壞，不是對惡意修改本機資料庫與相應 metadata 的安全保證。第一版匯入整份檔案，未實作自動並行寫入與合併；請以 Git 版本及 code review 優先。
+新增或修改資料用穩定 ID、精確版本、明確範圍、原文 locator 和摘要；新版本與對立證據保留為不同 claim，不用最後一筆直接覆蓋不相同的範圍。未釘住來源的 live doc 記作當日查讀，不能假裝不可變快照。JSONL 與 schema 一併驗證，再由授權編輯流程提交 Git；讀端無匯入工具。SQLite 讀取時校驗 canonical SHA256、索引格式及記錄完整性（含列數、記錄內容雜湊與同一唯讀 transaction 內的 SQLite integrity_check；v3 使用 WITHOUT ROWID 並移除獨立 lookup index），不能把缺列／變版當確定沒有資料；此檢查針對意外損壞，不是對惡意修改本機資料庫與相應 metadata 的安全保證。第一版匯入整份檔案，未實作自動並行寫入與合併；請以 Git 版本及 code review 優先。
 
 ## 5. 驗收及下一步
 

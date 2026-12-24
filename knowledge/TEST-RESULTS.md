@@ -70,3 +70,7 @@ does not enumerate the whole synthetic corpus.
 - [Beyond Hallucinated References v1](https://arxiv.org/html/2612.14537v1)：作者報告在三個資料集、四模型中，增量檢索深度不一致地提升結果；明確將 oracle-evidence 實驗留待後續。M1 因而分開評測已知完整路徑是否找齊、引用是否正確以及給定真值資料後的解讀。今日只驗前兩項的資料層，不聲稱完成模型測試。
 
 下一步：固定真值的整合任務已可重跑；提升可驗證快照、SQL 分頁與 lexical index 效能，將獨立 evidence oracle 餵給有授權的 coding model 以比較實際查詢/解讀；未來可增加按需投影減少 JSON/context，但不得拿掉語意證據再宣稱效能勝利。
+
+## 2026-12-25 Review #1：F01、F05、F07（索引 v3）
+
+[23/23 tests passed](test-output-review-f01.txt)，含實際 MCP SDK stdio。舊 v2 的人工位元翻轉重現 retrieval total 0–7（正確為 8）且游標為 null。v3 移除獨立 lookup，加上 WITHOUT ROWID 及同一唯讀 transaction 的 SQLite integrity_check；測試翻轉實際資料表 key、kind、topic，以及人工重新加回的 lookup key，結果只有明確失敗或未影響有效資料時的正確結果。BLOB 存儲類型錯誤改為重建提示；同一路徑、hardlink、symlink 不可作為索引目的地。Linux 測試，非 Windows 或大小寫不敏感檔案系統實機驗證。此版仍不承諾抵抗惡意修改索引及 metadata；完整性掃描仍為 O(n)。所有舊 v2 索引必須重建。
