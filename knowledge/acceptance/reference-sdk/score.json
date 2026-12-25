@@ -1,0 +1,34 @@
+{
+  "arm": "SDK_REFERENCE_NOT_MODEL",
+  "answer": {
+    "passed": true,
+    "method_exact": true,
+    "path_exact": true,
+    "method_recall": 1.0,
+    "path_recall": 1.0,
+    "missing_paths": 0,
+    "unexpected_or_duplicate_paths": 0,
+    "semantic": {
+      "revision": true,
+      "coverage": true,
+      "repeatmem": true,
+      "limits": true,
+      "stale_revision_rejected": true
+    }
+  },
+  "trace": {
+    "passed": true,
+    "order": true,
+    "initialize": 1,
+    "listed": true,
+    "pages": 4,
+    "page_contract": true,
+    "projection_calls": 1,
+    "projection_exact": true,
+    "stale_rejected": true
+  },
+  "passed": true,
+  "elapsed_ms": 193.093,
+  "tool_response_wire_bytes": 50002,
+  "tool_calls": 7
+}

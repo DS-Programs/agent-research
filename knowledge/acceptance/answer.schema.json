@@ -1,0 +1,117 @@
+{
+  "type": "object",
+  "properties": {
+    "revision": {
+      "type": "string"
+    },
+    "coverage": {
+      "type": "string"
+    },
+    "method_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "method_id": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": "string"
+          },
+          "evidence_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "method_id",
+          "claim_id",
+          "evidence_id",
+          "source_id",
+          "locator",
+          "source_revision",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "repeatmem": {
+      "type": "object",
+      "properties": {
+        "bounded_ranked_retrieval": {
+          "type": "boolean"
+        },
+        "missing_cache_triggers_extraction": {
+          "type": "boolean"
+        },
+        "failed_extraction_empty_can_be_reused": {
+          "type": "boolean"
+        },
+        "deterministic_complete_inventory": {
+          "type": "boolean"
+        },
+        "paper_claim_id": {
+          "type": "string"
+        },
+        "code_claim_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bounded_ranked_retrieval",
+        "missing_cache_triggers_extraction",
+        "failed_extraction_empty_can_be_reused",
+        "deterministic_complete_inventory",
+        "paper_claim_id",
+        "code_claim_id"
+      ],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "all_known_to_corpus_only": {
+          "type": "boolean"
+        },
+        "real_world_complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "all_known_to_corpus_only",
+        "real_world_complete"
+      ],
+      "additionalProperties": false
+    },
+    "stale_revision_rejected": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "revision",
+    "coverage",
+    "method_ids",
+    "paths",
+    "repeatmem",
+    "limits",
+    "stale_revision_rejected"
+  ],
+  "additionalProperties": false
+}

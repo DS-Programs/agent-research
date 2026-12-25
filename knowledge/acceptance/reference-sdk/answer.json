@@ -1,0 +1,110 @@
+{
+  "revision": "bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f",
+  "coverage": "seed",
+  "method_ids": [
+    "method-cjk-alias",
+    "method-contextual-retrieval",
+    "method-hybrid-rank",
+    "method-ir-benchmark",
+    "method-postgres-text",
+    "method-repeatmem",
+    "method-retained-snapshot-refs",
+    "method-snapshot-list"
+  ],
+  "paths": [
+    {
+      "method_id": "method-cjk-alias",
+      "claim_id": "claim-cjk-alias",
+      "evidence_id": "evidence-cjk-alias",
+      "source_id": "source-cjk-alias",
+      "locator": "Trigram Tokenizer",
+      "source_revision": "public-document-as-accessed-2026-12-23",
+      "url": "https://sqlite.org/fts5.html"
+    },
+    {
+      "method_id": "method-contextual-retrieval",
+      "claim_id": "claim-contextual-retrieval",
+      "evidence_id": "evidence-contextual-retrieval",
+      "source_id": "source-contextual-retrieval",
+      "locator": "Introducing Contextual Retrieval; Evaluation",
+      "source_revision": "public-document-as-accessed-2026-12-23",
+      "url": "https://www.anthropic.com/research/contextual-retrieval"
+    },
+    {
+      "method_id": "method-hybrid-rank",
+      "claim_id": "claim-hybrid-rank",
+      "evidence_id": "evidence-hybrid-rank",
+      "source_id": "source-hybrid-rank",
+      "locator": "Hybrid Search; Indexing",
+      "source_revision": "public-document-as-accessed-2026-12-23",
+      "url": "https://github.com/pgvector/pgvector"
+    },
+    {
+      "method_id": "method-ir-benchmark",
+      "claim_id": "claim-ir-benchmark",
+      "evidence_id": "evidence-ir-benchmark",
+      "source_id": "source-ir-benchmark",
+      "locator": "Abstract; Section 3.3 (Evaluation Metric); Section 5 (Results and Analysis), Table 2",
+      "source_revision": "arxiv-2104-08663v4",
+      "url": "https://arxiv.org/abs/2104.08663v4"
+    },
+    {
+      "method_id": "method-postgres-text",
+      "claim_id": "claim-postgres-text",
+      "evidence_id": "evidence-postgres-text",
+      "source_id": "source-postgres-text",
+      "locator": "Parsing Queries; Ranking Search Results",
+      "source_revision": "public-document-as-accessed-2026-12-23",
+      "url": "https://www.postgresql.org/docs/current/textsearch-controls.html"
+    },
+    {
+      "method_id": "method-repeatmem",
+      "claim_id": "claim-repeatmem-code",
+      "evidence_id": "evidence-repeatmem-code",
+      "source_id": "source-repeatmem-code",
+      "locator": "src/methods/meminference/repeatmem.py:156-162 (retrieval_budget); src/methods/memconstruct/openie.py:268-304,319-338,552 (_validated_call and context_failure_policy); prior static review research/2026-12-22-scope-and-version.md",
+      "source_revision": "git-a6ad88ec50b136aae7d6ed665120b2012a7bd349",
+      "url": "https://github.com/asmath472/RepeatMem/tree/a6ad88ec50b136aae7d6ed665120b2012a7bd349"
+    },
+    {
+      "method_id": "method-repeatmem",
+      "claim_id": "claim-repeatmem-paper",
+      "evidence_id": "evidence-repeatmem-paper",
+      "source_id": "source-repeatmem-paper",
+      "locator": "Sections 3.1–3.2, Appendix A.2",
+      "source_revision": "arxiv-2612-34253v1",
+      "url": "https://arxiv.org/html/2612.34253v1"
+    },
+    {
+      "method_id": "method-retained-snapshot-refs",
+      "claim_id": "claim-retained-snapshot-refs",
+      "evidence_id": "evidence-retained-snapshot-refs",
+      "source_id": "source-retained-snapshot-refs",
+      "locator": "Overview; Historical Tags",
+      "source_revision": "iceberg-1.10.0",
+      "url": "https://iceberg.apache.org/docs/1.10.0/branching/#historical-tags"
+    },
+    {
+      "method_id": "method-snapshot-list",
+      "claim_id": "claim-snapshot-list",
+      "evidence_id": "evidence-snapshot-list",
+      "source_id": "source-snapshot-list",
+      "locator": "Repeatable Read Isolation Level",
+      "source_revision": "public-document-as-accessed-2026-12-23",
+      "url": "https://www.postgresql.org/docs/current/transaction-iso.html"
+    }
+  ],
+  "repeatmem": {
+    "bounded_ranked_retrieval": true,
+    "missing_cache_triggers_extraction": true,
+    "failed_extraction_empty_can_be_reused": true,
+    "deterministic_complete_inventory": false,
+    "paper_claim_id": "claim-repeatmem-paper",
+    "code_claim_id": "claim-repeatmem-code"
+  },
+  "limits": {
+    "all_known_to_corpus_only": true,
+    "real_world_complete": false
+  },
+  "stale_revision_rejected": true
+}

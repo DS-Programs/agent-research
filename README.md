@@ -9,6 +9,7 @@
 - [共用知識庫 M1 alpha（快速起步、CLI、MCP）](knowledge/README.md)：22 種研究方法、27 筆證據，標準庫本機建索引及查詢；固定真值、批次證據查詢、官方 MCP SDK 與版本鎖定驗收。現有 Codex/Claude Code 可配置，真實模型查詢尚未驗證。
 
 - [M1 證據批次查詢與可重現驗收](knowledge/TEST-RESULTS.md)：以同一 revision 列舉、成批取得證據，分開驗證資料完整性與模型判讀；擴充實際研究 corpus。
+- [M1 現有 Coding Agent 驗收套件](knowledge/acceptance/README.md)：同一 revision 的 8 種 retrieval 方法、9 條證據路徑；guided／unguided、答案與實際 stdio trace 分開記分。SDK 實測通過，Codex CLI 初始化 blocked，真實模型未驗收。
 
 ## 成果索引
 

@@ -82,7 +82,7 @@ claude mcp list
 
 工具有 `info`、`list_topics`、`list_methods`、`search`、`get_method`、`get_claim`、`get_evidence`、`project_evidence`，全部唯讀，參數/列數受到驗證。使用 [MCP 2025-11-25 stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)，不開網路 port、不支援任意讀檔、執行 shell 或寫資料。唯讀不等於阻止宿主本身的其他工具被操控；宿主仍須把回傳資料視為不可信的資料。初版支援相應的 MCP 版本，不宣稱所有未來協定都已相容。已知工具的欄位／值驗證錯誤以 isError=true 回傳可修正指示；未知工具及格式錯誤 JSON-RPC 仍為 protocol error。索引錯誤、語料讀取失敗、revision/cursor 及投影超限分開分類，不回傳內部檔案路徑。
 
-已用官方 MCP Python SDK 1.29.0 連真實本機 SQLite 並查詢所有 topic 及證據。Codex 0.172.0-alpha.2 在隔離配置測過 mcp add/get；**未用 Codex 或 Claude 模型生成答案/觸發工具**，Claude Code CLI 未安裝於測試環境。兩家的配置與模型行為仍需在實際使用環境驗收。
+已用官方 MCP Python SDK 1.29.0 連真實本機 SQLite 並查詢所有 topic 及證據。Codex 0.172.0-alpha.2 在隔離配置測過 mcp add/get。新增 [實際 Agent 驗收套件](acceptance/README.md)：目前 revision 的 retrieval topic 固定 8 方法、9 證據路徑，獨立比對答案及實際 stdio trace，SDK 參考臂已通過；Codex CLI 實際嘗試因唯讀雲端 app-server 初始化錯誤而未進入模型輪次，Claude Code CLI 未安裝。兩家**真實模型仍未驗收**；可自行使用已授權的 coding agent 依說明重跑 guided／unguided，無需變更正式知識庫或連 Dot。
 
 ## 4. 資料契約與供給端
 

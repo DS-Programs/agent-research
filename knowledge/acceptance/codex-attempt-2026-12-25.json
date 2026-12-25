@@ -1,0 +1,20 @@
+{
+  "client": "codex-cli 0.172.0-alpha.2",
+  "login_status": "Logged in using ChatGPT",
+  "arm": "guided",
+  "attempted_from": "isolated empty workspace; read-only; ephemeral; ignore user config; no approval prompts",
+  "exit_code": 1,
+  "elapsed_ms": 10261.701,
+  "answer_bytes": 0,
+  "event_bytes": 0,
+  "trace_bytes": 0,
+  "error": "failed to initialize in-process app-server client: Read-only file system (os error 30)",
+  "empty_writable_home_login_status": "Not logged in",
+  "classification": "blocked_before_model_or_tool_execution",
+  "model": null,
+  "actual_model_test": false,
+  "actual_mcp_calls": 0,
+  "credentials_copied": false,
+  "sandbox_bypassed": false,
+  "claude_code_cli": "not installed"
+}

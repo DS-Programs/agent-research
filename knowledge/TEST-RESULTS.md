@@ -129,3 +129,15 @@ F25 的分段 fallback 只保留長度 > 1 且含英數或其他 Unicode 字母�
 - Python 3.12.16 [43/43](test-output-review3-py312.txt)，Python 3.10.22 [43/43](test-output-review3-py310.txt)，均含 MCP SDK 1.29.0 實際 stdio/CLI，無 skip。
 - Corpora 未變：canonical SHA256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f` 與 historical fixture `04ada2aa11a0cbbad3c7b1fa1a952d06c8a770d723ecb8008696e6fd668fe53c`；索引 FORMAT 仍 v3。僅需更新程式並重啟 MCP server，已是最新 revision 的 v3 索引不因 F28 而必須重建。
 - Windows 實機、真實 Codex/Claude Code 模型查詢仍未驗證。未新增 benchmark 或其他範圍的更動。
+
+
+## 2026-12-25 M1 實際 Agent 驗收套件（固定目前 v3 corpus）
+
+[驗收套件](acceptance/README.md) 與 [oracle](acceptance/oracle-2026-12-25.json) 固定 canonical SHA256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f`，retrieval topic 8 methods、9 exact paths，包含 retained-snapshot-refs。不同於 12/23 固定歷史語料的 7 方法/8 路徑。未改動 corpus、schema、index format、CLI/core 或正式 MCP server。
+
+- [SDK reference 結果](acceptance/reference-sdk/score.json)（真實 MCP SDK 1.29.0、Python 3.12.16）：4 個 limit=2 頁面持續傳回同一 revision、8/8 方法、完整 projection 9/9 路徑、locator/source revision/URL 完全相等、故意錯 revision 訊息拒絕。7 個 tools/call 含列 topic 和錯誤測試；本機含 subprocess/stdio 初始化約 193 ms、回應 JSON-RPC wire bytes 50,002（結構化及 text 內容皆在 wire；非模型 token）。語意欄位由參考程式斷言，不是模型生成。
+- [47/47 tests](acceptance/test-output-2026-12-25.txt)；包含原 43 項、4 項新測試組，12 答案 mutations 與 9 trace mutations 拒絕；preview launcher 不開模型、不建立輸出目錄；oracle 與 SDK 答案皆通過 JSON Schema。未重跑 Python 3.10 或 Windows 本機。
+- [Codex 啟動紀錄](acceptance/codex-attempt-2026-12-25.json)：0.172.0-alpha.2 CLI 已登入 ChatGPT，read-only、ephemeral、獨立配置的實際啟動在 app-server 初始化錯誤 `Read-only file system (os error 30)` 中止；0 model events、0 MCP 呼叫，未做任何真實模型推理。可寫空白 CODEX_HOME 檢查為未登入；未搬移憑證、未移除安全限制。Claude Code CLI 未安裝。這是 host blocker，不是模型答錯或知識庫查詢失敗。
+- [ActiveTool Discovery v1](https://arxiv.org/abs/2612.22756v1) 與 [MCP-Atlas v1](https://arxiv.org/abs/2602.00933v1) 提供讀端驗收設計依據：將明示流程／未提示工具名的任務，以及回答與工具路線分開量測，避免把「工具存在」當作「模型會正確查詢」。本文未重跑外部基準，沒有直接比較其作者報告成績。
+
+下一步：在合法現有 coding agent 環境對兩臂實測動機、模型版本、工具及 endpoint trace、結果與成本；若 host 不可用，先繼續 M1 規模化索引及查詢契約研究，保留固定 oracle、不要生成自我評分的替代模型結果。
