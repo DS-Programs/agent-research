@@ -1,0 +1,49 @@
+# TEST ONLY: checks which identity GitHub shows for commits, PRs and approvals
+# made with the built-in GITHUB_TOKEN. Never targets main.
+name: identity-test
+on:
+  push:
+    branches: ["claude/project-thread-z6axjf"]
+    paths: ["identity-test/request.json"]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  act:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BASE: claude/project-thread-z6axjf
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Act on the request
+        run: |
+          set -uo pipefail
+          req=$(gh api "repos/$REPO/contents/identity-test/request.json?ref=$SHA" --jq .content | base64 -d)
+          action=$(jq -r .action <<<"$req")
+          pr=$(jq -r '.pr // 0' <<<"$req")
+          [[ "$pr" =~ ^[0-9]+$ ]] || { echo "bad pr"; exit 1; }
+          case "$action" in
+            setup)
+              for b in claude/identity-test-a claude/identity-test-b; do
+                gh api "repos/$REPO/git/refs" -f ref="refs/heads/$b" -f sha="$SHA" --jq .ref
+                gh api -X PUT "repos/$REPO/contents/identity-test/${b##*/}.txt" \
+                  -f message="test: commit made by GITHUB_TOKEN" -f branch="$b" \
+                  -f content="$(printf 'identity test\n' | base64)" \
+                  --jq '.commit | {sha, author, committer, verification: .verification.reason}'
+              done
+              echo "--- bot opens a PR"
+              gh api "repos/$REPO/pulls" -f title="[TEST] PR opened by bot, do not merge" \
+                -f head="claude/identity-test-b" -f base="$BASE" \
+                -f body="Identity test only. Will be closed." --jq '{number, user: .user.login}'
+              ;;
+            approve)
+              base=$(gh api "repos/$REPO/pulls/$pr" --jq .base.ref)
+              [ "$base" = "$BASE" ] || { echo "refusing: base is $base"; exit 1; }
+              gh api "repos/$REPO/pulls/$pr/reviews" -f event=APPROVE -f body="Identity test" \
+                --jq '{state, user: .user.login}'
+              ;;
+            *) echo "unknown action"; exit 1 ;;
+          esac
