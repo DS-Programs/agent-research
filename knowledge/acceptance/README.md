@@ -1,6 +1,6 @@
 # M1 agent acceptance · pinned 2026-12-25
 
-這不是新 Harness，也不改正式 MCP server；是現有 Codex／Claude Code 查詢同一份資料的可重跑驗收。以目前 105 筆 canonical corpus 的 SHA-256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f` 固定真值：retrieval topic **8 methods、9 exact evidence paths**，含後來加入的 retained snapshot refs。12/23 alpha 歷史 fixture 的 7/8 不適用。
+這不是新 Harness，也不改正式 MCP server；是現有 Codex／Claude Code 查詢同一份資料的可重跑驗收。以 2026-12-25 當時 105 筆 canonical corpus 的 SHA-256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f` 固定真值：retrieval topic **8 methods、9 exact evidence paths**，含後來加入的 retained snapshot refs。12/23 alpha 歷史 fixture 的 7/8 不適用。
 
 ## 兩層結果
 
