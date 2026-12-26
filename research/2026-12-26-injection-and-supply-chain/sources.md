@@ -10,6 +10,7 @@
 | `source-oob-eval` | [Adaptive Evaluation of Out-of-Band Defenses Against Prompt Injection in LLM Agents](https://arxiv.org/abs/2606.26479v1) | arXiv v1 | 沒記錄 |
 | `source-adi` | [Agent Data Injection Attacks are Realistic Threats to AI Agents](https://arxiv.org/abs/2607.05120v1) | arXiv v1 | 2026-07-06 |
 | `source-autodojo` | [AutoDojo: A Generative Benchmark for Evaluating Prompt Injection Defenses in LLM Agents](https://arxiv.org/abs/2606.15057v3) | arXiv v3 (latest when the read copy was stored, 2026-10-06) | 2026-09-28 |
+| `source-rope` | [ROPE: Routed Origin Policy Enforcement against Indirect Prompt Injection](https://arxiv.org/abs/2608.27496v2) | arXiv v2; abstract, threat model, design overview and failure analysis read | 2026-11-19 |
 | `source-progent` | [Progent: Securing AI Agents with Privilege Control](https://arxiv.org/abs/2504.11703v3) | arXiv v3; first 100k characters only | 2026-05-14 |
 | `source-patterns` | [Design Patterns for Securing LLM Agents against Prompt Injections](https://arxiv.org/abs/2506.08837v3) | arXiv v3 | 沒記錄 |
 | `source-cari` | [CARI: Cross-Boundary Adversarial Runtime Injection in Coding-Agent Workflows](https://arxiv.org/abs/2610.38799v1) | arXiv v1 | 2026-10-30 |
@@ -36,7 +37,7 @@
 | `source-pillar-tnw` | [Researchers escaped four top AI coding agents' sandboxes (news report of Pillar Security research)](https://thenextweb.com/news/ai-coding-agents-sandbox-escapes-pillar) | secondary source, stored 2026-12-26 | 2026-07-21 |
 | `source-socks-bypass` | [Anthropic silently patches Claude Code sandbox bypass](https://www.securityweek.com/anthropic-silently-patches-claude-code-sandbox-bypass/) | news report, stored 2026-12-26 | 2026-05-20 |
 | `source-automode-eng` | [How we built Claude Code auto mode](https://anthropic.com/engineering/claude-code-auto-mode) | web page as stored 2026-12-26 | 2026-03-25 |
-| `source-automode-default` | [Auto mode is now the default in Claude Code](https://claude.com/blog/auto-mode-default-in-claude-code) | web page as stored 2026-12-16, includes 2026-10-22 update | 2026-08-07 |
+| `source-automode-default` | [Auto mode is now the default in Claude Code](https://claude.com/blog/auto-mode-default-in-claude-code) | web page read 2026-12-26, includes 2026-10-22 update; address now redirects to claude.com/resources/articles/auto-mode-default-in-claude-code | 2026-08-07 |
 | `source-automode-stress` | [Measuring the Permission Gate: A Stress-Test Evaluation of Claude Code's Auto Mode](https://arxiv.org/abs/2604.04978v2) | arXiv v2; first 100k characters only | 沒記錄 |
 | `source-rehberger` | [Breaking Claude Code Opus 5 and Auto Mode](https://embracethered.com/blog/posts/2026/breaking-claude-code-opus-5-and-automode/) | web page as stored 2026-12-26 | 2026-08-26 |
 | `source-cim` | [What You Approve Is What Executes: Consent Integrity for Black-Box LLM Agents](https://arxiv.org/abs/2606.02668v1) | arXiv v1 | 沒記錄 |
