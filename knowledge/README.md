@@ -1,6 +1,6 @@
 # Shared Knowledge Base · M1 alpha
 
-**可以單獨使用的共用知識庫。** 現有 Codex、Claude Code 或其他 MCP 客戶端直接查詢同一份 Git 語料，不需等待自有 Harness，不需 Dot 持續連線，不需向量資料庫、模型 API 金鑰或遠端服務。
+**可以單獨使用的共用知識庫。** 現有 Codex、Claude Code 或其他 MCP 客戶端直接查詢同一份 Git 語料，不需等待自有 Harness，不需 ChatGPT 持續連線，不需向量資料庫、模型 API 金鑰或遠端服務。
 
 目前 corpus 包含原始研究及 2026-12-26 的十個離線原型證據：4 個 topic、28 種做法、38 個 claim、51 個 evidence、36 個 source，共 157 筆。詳見 [原型整合對照與 v2 待議事項](prototype-integration.md)。原始 alpha 及 12/25 驗收另有固定歷史 revision。範圍均標為 `seed`，代表**已收錄的方法能確定完整列舉，不代表全網已研究完畢**。研究仍會擴充。
 
@@ -82,7 +82,7 @@ claude mcp list
 
 工具有 `info`、`list_topics`、`list_methods`、`search`、`get_method`、`get_claim`、`get_evidence`、`project_evidence`，全部唯讀，參數/列數受到驗證。使用 [MCP 2025-11-25 stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)，不開網路 port、不支援任意讀檔、執行 shell 或寫資料。唯讀不等於阻止宿主本身的其他工具被操控；宿主仍須把回傳資料視為不可信的資料。初版支援相應的 MCP 版本，不宣稱所有未來協定都已相容。已知工具的欄位／值驗證錯誤以 isError=true 回傳可修正指示；未知工具及格式錯誤 JSON-RPC 仍為 protocol error。索引錯誤、語料讀取失敗、revision/cursor 及投影超限分開分類，不回傳內部檔案路徑。
 
-已用官方 MCP Python SDK 1.29.0 連真實本機 SQLite 並查詢所有 topic 及證據。Codex 0.172.0-alpha.2 在隔離配置測過 mcp add/get。新增 [實際 Agent 驗收套件](acceptance/README.md)：12/25 固定歷史 revision 的 retrieval topic 有 8 方法、9 證據路徑，獨立比對答案及實際 stdio trace，SDK 參考臂已通過；Codex CLI 實際嘗試因唯讀雲端 app-server 初始化錯誤而未進入模型輪次，Claude Code CLI 未安裝。兩家**真實模型仍未驗收**；可自行使用已授權的 coding agent 依說明重跑 guided／unguided，無需變更正式知識庫或連 Dot。
+已用官方 MCP Python SDK 1.29.0 連真實本機 SQLite 並查詢所有 topic 及證據。Codex 0.172.0-alpha.2 在隔離配置測過 mcp add/get。新增 [實際 Agent 驗收套件](acceptance/README.md)：12/25 固定歷史 revision 的 retrieval topic 有 8 方法、9 證據路徑，獨立比對答案及實際 stdio trace，SDK 參考臂已通過；Codex CLI 實際嘗試因唯讀雲端 app-server 初始化錯誤而未進入模型輪次，Claude Code CLI 未安裝。兩家**真實模型仍未驗收**；可自行使用已授權的 coding agent 依說明重跑 guided／unguided，無需變更正式知識庫或連接 ChatGPT。
 
 ## 4. 資料契約與供給端
 
