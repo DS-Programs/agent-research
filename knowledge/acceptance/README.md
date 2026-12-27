@@ -1,6 +1,6 @@
 # M1 agent acceptance · pinned 2026-12-25
 
-這不是新 Harness，也不改正式 MCP server；是現有 Codex／Claude Code 查詢同一份資料的可重跑驗收。以目前 105 筆 canonical corpus 的 SHA-256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f` 固定真值：retrieval topic **8 methods、9 exact evidence paths**，含後來加入的 retained snapshot refs。12/23 alpha 歷史 fixture 的 7/8 不適用。
+這不是新 Harness，也不改正式 MCP server；是現有 Codex／Claude Code 查詢同一份資料的可重跑驗收。以 2026-12-25 當時 105 筆 canonical corpus 的 SHA-256 `bb3ed04648d01d8b92bb5761d35269b6471814d6a22bd979f08b5edd5b26195f` 固定真值：retrieval topic **8 methods、9 exact evidence paths**，含後來加入的 retained snapshot refs。12/23 alpha 歷史 fixture 的 7/8 不適用。固定語料已隨附於 [fixtures/corpus-2026-12-25.jsonl](../fixtures/corpus-2026-12-25.jsonl)，逐位元等同 Git commit [6ac52765539963e6bcf023a6154b75e5ca1c2dff](https://github.com/DS-Programs/agent-research/blob/6ac52765539963e6bcf023a6154b75e5ca1c2dff/knowledge/corpus.jsonl) 的 `knowledge/corpus.jsonl`。
 
 ## 兩層結果
 
@@ -13,25 +13,25 @@
 從 `knowledge/` 執行（SDK 為測試依賴，產品本身不需要安裝）：
 
 ```sh
-python3 kb.py validate
-python3 kb.py build
-python3 acceptance/sdk_reference.py /tmp/kb-sdk-reference-new
+python3 kb.py --corpus fixtures/corpus-2026-12-25.jsonl validate
+python3 kb.py --corpus fixtures/corpus-2026-12-25.jsonl --db /tmp/kb-acceptance-2026-12-25.sqlite build
+python3 acceptance/sdk_reference.py /tmp/kb-sdk-reference-new --corpus fixtures/corpus-2026-12-25.jsonl --db /tmp/kb-acceptance-2026-12-25.sqlite
 python3 acceptance/score.py /tmp/kb-sdk-reference-new/answer.json --trace /tmp/kb-sdk-reference-new/trace.jsonl
 python3 -m unittest test_acceptance -v
 ```
 
 此 reference 用實際官方 MCP SDK 1.29.0 連線、取回四頁清單及一個完整投影，故意用 64 個 0 的 revision 再查一次並確認 tool error；語意欄位是測試程式對實際回傳 claim 的固定斷言，不是 LLM 推理。可查看 `reference-sdk/` 的真實傳輸 trace 與評分。
 
-如果 corpus 因研究擴充而更改，**不要**自動製造新答案然後以相同測試冒充既有真值。使用保存此 acceptance 的 Git revision（corpus 不變），或另行建置原始 corpus 檔，透過 `--corpus` 和 `--db` 指到釘住的檔案；reference/launcher 檢查 oracle SHA。評估新語料需新版本 oracle。
+如果 corpus 因研究擴充而更改，**不要**自動製造新答案然後以相同測試冒充既有真值。使用上方隨附的固定語料與獨立索引，不覆寫正式知識庫的 corpus 或 index；所有參考臂與啟動器呼叫均明確傳入 `--corpus` 及 `--db`，並檢查 oracle SHA。評估新語料需新版本 oracle。
 
 ## Codex CLI 實際模型（自願執行）
 
 ```sh
 # 預覽命令，不啟動 model、不寫輸出目錄
-python3 acceptance/run_codex.py /tmp/kb-codex-guided --arm guided
+python3 acceptance/run_codex.py /tmp/kb-codex-guided --arm guided --corpus fixtures/corpus-2026-12-25.jsonl --db /tmp/kb-acceptance-2026-12-25.sqlite
 # 明確 opt-in，使用現有、已授權的 Codex 帳號或模型。會消耗其額度，API 可能計費。
-python3 acceptance/run_codex.py /tmp/kb-codex-guided --arm guided --execute
-python3 acceptance/run_codex.py /tmp/kb-codex-unguided --arm unguided --execute
+python3 acceptance/run_codex.py /tmp/kb-codex-guided --arm guided --corpus fixtures/corpus-2026-12-25.jsonl --db /tmp/kb-acceptance-2026-12-25.sqlite --execute
+python3 acceptance/run_codex.py /tmp/kb-codex-unguided --arm unguided --corpus fixtures/corpus-2026-12-25.jsonl --db /tmp/kb-acceptance-2026-12-25.sqlite --execute
 ```
 
 Launcher 不改 Codex 全域設定、不搬移憑證、不安裝外部工具、不設定 trust、不允許無 sandbox 執行；使用空目錄、read-only sandbox、never approval、ephemeral、忽略 user config、明確 MCP stdio 及 JSON schema，限制單次 180 秒。可選 `--model` 指定現有帳號合法可用模型，預設使用 CLI 預設。以 [OpenAI Cookbook 的非互動評測方式](https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex) 為參考。CLI 版本可能有異，請勿為了跑通而關閉 sandbox 或繞過環境限制。
@@ -41,8 +41,8 @@ Launcher 不改 Codex 全域設定、不搬移憑證、不安裝外部工具、�
 ## Claude Code（同一固定 oracle，手動連線方式）
 
 依 [Claude Code MCP](https://code.claude.com/docs/en/mcp) 及 [CLI reference](https://code.claude.com/docs/en/cli-reference)，自行在已授權的隔離測試環境使用新、空的工作目錄，把 `shared_knowledge` MCP 的 command 指定為實際 Python 絕對路徑，arguments 為：
-`[/absolute/path/knowledge/acceptance/audited_mcp.py, --corpus, /absolute/path/corpus.jsonl, --db, /absolute/path/index.sqlite, --trace, /absolute/path/new-trace.jsonl]`。
-必須先建立可信、匹配 oracle 的索引；trace 檔不得已存在。不要關閉宿主的權限或 sandbox。使用 `task.md` 或 `task-unguided.md`，附上 `answer.schema.json` 內容，不提供 oracle；將 Agent 最終 JSON 存為局部 `answer.json`，再用 `score.py answer.json --trace new-trace.jsonl`。只允許本 MCP 查詢，所有其他工具拒絕，使用 client 的記錄確認 model 與實際工具行為；若無法提供完整 evidence，不把手工答案冒充 Claude 結果。
+`[/absolute/path/knowledge/acceptance/audited_mcp.py, --corpus, /absolute/path/knowledge/fixtures/corpus-2026-12-25.jsonl, --db, /tmp/kb-acceptance-2026-12-25.sqlite, --trace, /absolute/path/new-trace.jsonl]`。
+必須先依 SDK 參考臂的方式，以固定語料建立可信、匹配 oracle 的獨立索引；trace 檔不得已存在。不要關閉宿主的權限或 sandbox。使用 `task.md` 或 `task-unguided.md`，附上 `answer.schema.json` 內容，不提供 oracle；將 Agent 最終 JSON 存為局部 `answer.json`，再用 `score.py answer.json --trace new-trace.jsonl`。只允許本 MCP 查詢，所有其他工具拒絕，使用 client 的記錄確認 model 與實際工具行為；若無法提供完整 evidence，不把手工答案冒充 Claude 結果。
 
 目前未安裝 Claude Code CLI，以上是聯接說明而非已實測 Claude CLI。Codex launcher 的預覽及一次明確 opt-in 啟動嘗試完成，模型未啟動；具體環境錯誤見下方。
 

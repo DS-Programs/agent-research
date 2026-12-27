@@ -37,23 +37,40 @@ class AcceptanceScoreTest(unittest.TestCase):
         for name,value in mutants:
             with self.subTest(name=name):self.assertFalse(check_answer(value,self.gold)["passed"])
     def test_launcher_preview_no_execution(self):
-        # Current canonical can grow without making this historical oracle a permanent cap.
+        # Positives always use the historical fixture, independent of live growth.
+        from kb import build
+        corpus=HERE.parent/"fixtures/corpus-2026-12-25.jsonl"
+        self.assertEqual(hashlib.sha256(corpus.read_bytes()).hexdigest(),self.gold["revision"])
+        with tempfile.TemporaryDirectory() as d:
+            db=Path(d)/"idx.sqlite";dest=Path(d)/"never-created"
+            self.assertEqual(build(corpus,db)["revision"],self.gold["revision"])
+            for arm,prompt in (("guided","task.md"),("unguided","task-unguided.md")):
+                with self.subTest(arm=arm):
+                    r=subprocess.run([sys.executable,str(HERE/"run_codex.py"),str(dest),"--arm",arm,"--corpus",str(corpus),"--db",str(db)],capture_output=True,text=True)
+                    self.assertEqual(r.returncode,0,r.stderr)
+                    plan=json.loads(r.stdout)
+                    self.assertIs(plan["will_execute"],False)
+                    args=plan["argument_vector"]
+                    self.assertEqual(args[args.index("--sandbox")+1],"read-only")
+                    self.assertEqual(args[args.index("-a")+1],"never")
+                    self.assertIn("--ephemeral",args)
+                    self.assertIn("--ignore-user-config",args)
+                    self.assertNotIn("--dangerously-bypass-approvals-and-sandbox",args)
+                    self.assertNotIn("--trust",args)
+                    mcp_args=next(v for v in args if v.startswith("mcp_servers.shared_knowledge.args=")).split("=",1)[1]
+                    self.assertEqual(json.loads(mcp_args),[str(HERE/"audited_mcp.py"),"--corpus",str(corpus),"--db",str(db),"--trace",str(dest/"trace.jsonl")])
+                    self.assertEqual(plan["prompt"],str(HERE/prompt))
+                    self.assertFalse(dest.exists())
+    def test_launcher_rejects_other_revision(self):
         from kb import build
         corpus=HERE.parent/"corpus.jsonl"
+        self.assertNotEqual(hashlib.sha256(corpus.read_bytes()).hexdigest(),self.gold["revision"])
         with tempfile.TemporaryDirectory() as d:
             db=Path(d)/"idx.sqlite";dest=Path(d)/"never-created"
             build(corpus,db)
             r=subprocess.run([sys.executable,str(HERE/"run_codex.py"),str(dest),"--corpus",str(corpus),"--db",str(db)],capture_output=True,text=True)
-            if hashlib.sha256(corpus.read_bytes()).hexdigest()!=self.gold["revision"]:
-                self.assertNotEqual(r.returncode,0)
-                self.assertIn("does not match pinned oracle",r.stderr)
-            else:
-                self.assertEqual(r.returncode,0,r.stderr)
-                plan=json.loads(r.stdout)
-                self.assertIs(plan["will_execute"],False)
-                self.assertIn("read-only",plan["argument_vector"])
-                self.assertNotIn("--dangerously-bypass-approvals-and-sandbox",plan["argument_vector"])
-                self.assertNotIn("--trust",plan["argument_vector"])
+            self.assertNotEqual(r.returncode,0)
+            self.assertIn("does not match pinned oracle",r.stderr)
             self.assertFalse(dest.exists())
     def test_trace_negative_mutations(self):
         pages=[i for i,x in enumerate(self.trace) if x.get("tool")=="list_methods"]
