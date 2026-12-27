@@ -13,4 +13,12 @@
 | `PYTHONSAFEPATH=1 python3 dec.py` | 否 |
 | `python3 -I dec.py` | 否 |
 
-**意思：** `PYTHONSAFEPATH=1`，或把自己寫的程式放在下載內容以外的資料夾，都擋得住這一步。這只補一種語言的一個洞。別的工具也有類似行為，例如 `npm` 和 `git` 會讀目前資料夾的設定（推論，這次沒測）。
+以上都沒有設 `PYTHONPATH`。把 `PYTHONPATH` 指到該資料夾後，結果不同：
+
+| 執行方式 | 假模組被執行 |
+|---|---|
+| `python3 -P dec.py` | **是** |
+| `PYTHONSAFEPATH=1 python3 dec.py` | **是** |
+| `python3 -I dec.py` | 否 |
+
+**意思：** 環境裡沒有 `PYTHONPATH` 時，`PYTHONSAFEPATH=1`，或把自己寫的程式放在下載內容以外的資料夾，都擋得住這一步。它們不會清掉已經設好的 `PYTHONPATH`，`-I` 才會忽略它。這不是通用的隔離保證。這只補一種語言的一個洞。別的工具也有類似行為，例如 `npm` 和 `git` 會讀目前資料夾的設定（推論，這次沒測）。
