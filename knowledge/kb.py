@@ -21,6 +21,9 @@ HERE = Path(__file__).resolve().parent
 FORMAT = "knowledge-sqlite-v3"
 ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 STATUS = {"current", "experimental", "historical"}
+CLAIM_STATUS = {"supported", "author_reported", "uncertain", "superseded", "contradicted"}
+KINDS = ("topic", "method", "claim", "evidence", "source")
+DETAIL = {"full", "compact"}
 
 
 class IndexIntegrityError(ValueError):
@@ -287,6 +290,54 @@ def _normal(value):
     return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
+def _words(q):
+    # Tokenize each whitespace-delimited segment independently: retain a
+    # punctuation-bearing alias when splitting would discard all its terms
+    # (C++, C#, R&D), even if other segments have ordinary words.
+    # Ignore isolated ASCII characters and punctuation-only separators.
+    words = []
+    for segment in q.split():
+        segment = segment.strip(",;:!?()[]{}\"'")
+        terms = [w for w in re.findall(r"[^\W_]+", segment)
+                 if len(w) > 1 or not w.isascii()]
+        words.extend(terms or ([segment] if len(segment) > 1 and any(map(str.isalnum, segment)) else []))
+    return words or [q]
+
+
+def _contains(word, value):
+    if len(word) == 1 and word.isascii() and word.isalnum():
+        # A bare ASCII letter/digit is a token, not an arbitrary
+        # substring of unrelated words. Short CJK remains searchable.
+        return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", value) is not None
+    return word in value
+
+
+def _texts(row):
+    """Every searchable string of a record. References, enums and check dates are not text."""
+    skip = {"record_type", "status", "polarity", "coverage", "accessed_at"}
+
+    def walk(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for item in value.values():
+                yield from walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from walk(item)
+    for key, value in sorted(row.items()):
+        if key not in skip and not key.endswith(("_id", "_ids")):
+            yield from walk(value)
+
+
+def _snippet(text, word, width=200):
+    folded = text.casefold()
+    # Only cut around the match when folding kept every position.
+    at = folded.find(word) if len(folded) == len(text) else -1
+    start = max(0, at - width // 4)
+    return ("…" if start else "") + text[start:start + width] + ("…" if start + width < len(text) else "")
+
+
 def _limit(value):
     if type(value) is not int or not 1 <= value <= 100:
         raise ValueError("limit must be an integer between 1 and 100")
@@ -371,6 +422,27 @@ class KnowledgeDB:
     def _page(items, total, rev, **fields):
         return {"items": items, "total": total, "returned": len(items), "revision": rev, **fields}
 
+    @staticmethod
+    def _continue(rows, bound, limit, cursor):
+        """One page of ID-ordered rows, plus a cursor bound to the revision and filters."""
+        offset = 0
+        if cursor is not None:
+            data = _untoken(cursor)
+            anchor = data.pop("after", None)
+            if data != bound:
+                raise CursorError("cursor does not match corpus revision, topic or filters")
+            ids = [record["id"] for record in rows]
+            if anchor not in ids or anchor == ids[-1]:
+                raise CursorError("cursor anchor is not a valid continuation")
+            offset = ids.index(anchor) + 1
+        page = rows[offset : offset + limit]
+        more = offset + len(page) < len(rows)
+        return page, _token({**bound, "after": page[-1]["id"]}) if more else None
+
+    def _coverage(self, conn, topic):
+        topics = self._rows(conn, "topic") if topic is None else [self._get(conn, topic, "topic")]
+        return {t["id"]: {"coverage": t["coverage"], "coverage_note": t["coverage_note"]} for t in topics}
+
     def info(self):
         with self._open() as (conn, rev):
             data = _info(rev, ())
@@ -382,8 +454,10 @@ class KnowledgeDB:
             rows = self._rows(conn, "topic")
             return self._page(rows, len(rows), rev)
 
-    def list_methods(self, topic, limit=20, cursor=None, scope=None, status=None):
+    def list_methods(self, topic, limit=20, cursor=None, scope=None, status=None, detail="full"):
         _limit(limit)
+        if not isinstance(detail, str) or detail not in DETAIL:
+            raise ValueError("invalid detail level")
         if scope is not None and (not isinstance(scope, str) or not _normal(scope)):
             raise ValueError("scope filter must be a non-empty string")
         if status is not None and (not isinstance(status, str) or status not in STATUS):
@@ -397,18 +471,9 @@ class KnowledgeDB:
                 and (status is None or status == row["status"])
             ]
             bound = {"revision": rev, "topic": topic, "scope": scope, "status": status}
-            offset = 0
-            if cursor is not None:
-                data = _untoken(cursor)
-                anchor = data.pop("after", None)
-                if data != bound:
-                    raise CursorError("cursor does not match corpus revision, topic or filters")
-                ids = [record["id"] for record in rows]
-                if anchor not in ids or anchor == ids[-1]:
-                    raise CursorError("cursor anchor is not a valid continuation")
-                offset = ids.index(anchor) + 1
-            page = rows[offset : offset + limit]
-            continuation = _token({**bound, "after": page[-1]["id"]}) if offset + len(page) < len(rows) else None
+            page, continuation = self._continue(rows, bound, limit, cursor)
+            if detail == "compact":
+                page = [{key: row[key] for key in ("id", "title", "aliases", "status")} for row in page]
             return self._page(
                 page, len(rows), rev, topic=topic, coverage=owner["coverage"],
                 coverage_note=owner["coverage_note"], scope=scope, status=status, next_cursor=continuation,
@@ -419,26 +484,9 @@ class KnowledgeDB:
         if not isinstance(query, str) or not _normal(query):
             raise ValueError("search query must be a non-empty string")
         q = _normal(query)
-        # Tokenize each whitespace-delimited segment independently: retain a
-        # punctuation-bearing alias when splitting would discard all its terms
-        # (C++, C#, R&D), even if other segments have ordinary words.
-        # Ignore isolated ASCII characters and punctuation-only separators.
-        words = []
-        for segment in q.split():
-            segment = segment.strip(",;:!?()[]{}\"'")
-            terms = [w for w in re.findall(r"[^\W_]+", segment)
-                     if len(w) > 1 or not w.isascii()]
-            words.extend(terms or ([segment] if len(segment) > 1 and any(map(str.isalnum, segment)) else []))
-        words = words or [q]
-
-        def contains(word, value):
-            if len(word) == 1 and word.isascii() and word.isalnum():
-                # A bare ASCII letter/digit is a token, not an arbitrary
-                # substring of unrelated words. Short CJK remains searchable.
-                return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", value) is not None
-            return word in value
+        words = _words(q)
         with self._open() as (conn, rev):
-            owner = self._get(conn, topic, "topic") if topic is not None else None
+            coverage = self._coverage(conn, topic)
             selected = []
             for row in self._rows(conn, "method", topic):
                 exact = q in {_normal(row["title"]), _normal(row["id"]), *map(_normal, row["aliases"])}
@@ -451,18 +499,78 @@ class KnowledgeDB:
                 matched = set()
                 for weight, values in fields:
                     normalized = [_normal(value) for value in values]
-                    matches = {word for word in words if any(contains(word, value) for value in normalized)}
-                    score += weight * (len(matches) + 2 * any(contains(q, value) for value in normalized))
+                    matches = {word for word in words if any(_contains(word, value) for value in normalized)}
+                    score += weight * (len(matches) + 2 * any(_contains(q, value) for value in normalized))
                     matched.update(matches)
                 if score or exact:
                     selected.append((exact, len(matched), score, row))
             selected.sort(key=lambda result: (-result[0], -result[1], -result[2], result[3]["id"]))
-            topics = self._rows(conn, "topic") if owner is None else [owner]
-            coverage = {t["id"]: {"coverage": t["coverage"], "coverage_note": t["coverage_note"]} for t in topics}
             return self._page(
                 [row for _, _, _, row in selected[:limit]], len(selected), rev,
                 topic=topic, query=query, coverage=coverage, ranked=True, search_scope="method_records_only",
             )
+
+    def list_claims(self, topic=None, status=None, source_id=None, limit=50, cursor=None):
+        """Every claim that passes the filters, in ID order. Rows are compact; read one with get_claim."""
+        _limit(limit)
+        if status is not None and (not isinstance(status, str) or status not in CLAIM_STATUS):
+            raise ValueError("invalid claim status")
+        with self._open() as (conn, rev):
+            coverage = self._coverage(conn, topic)  # An unknown topic or source is an error, not an empty list.
+            methods = None if topic is None else {m["id"] for m in self._rows(conn, "method", topic)}
+            cited = None
+            if source_id is not None:
+                self._get(conn, source_id, "source")
+                cited = {e["claim_id"] for e in self._rows(conn, "evidence") if e["source_id"] == source_id}
+            rows = [
+                {key: claim[key] for key in ("id", "method_id", "status")} for claim in self._rows(conn, "claim")
+                if (methods is None or claim["method_id"] in methods)
+                and (status is None or claim["status"] == status) and (cited is None or claim["id"] in cited)
+            ]
+            bound = {"list": "claims", "revision": rev, "topic": topic, "status": status, "source_id": source_id}
+            page, continuation = self._continue(rows, bound, limit, cursor)
+            return self._page(page, len(rows), rev, topic=topic, status=status, source_id=source_id,
+                              coverage=coverage, next_cursor=continuation)
+
+    def search_records(self, query, topic=None, kind=None, limit=20):
+        """Literal word search over all record text. Compact hits, most matched words first."""
+        _limit(limit)
+        if not isinstance(query, str) or not _normal(query):
+            raise ValueError("search query must be a non-empty string")
+        if kind is not None and (not isinstance(kind, str) or kind not in KINDS):
+            raise ValueError("invalid record kind")
+        words = list(dict.fromkeys(_words(_normal(query))))
+        with self._open() as (conn, rev):
+            coverage = self._coverage(conn, topic)
+            records = {k: self._rows(conn, k) for k in KINDS}
+            if topic is not None:
+                # Sources belong to a topic only through the evidence that cites them.
+                keep = {"topic": {topic}, "method": {m["id"] for m in records["method"] if m["topic_id"] == topic}}
+                keep["claim"] = {c["id"] for c in records["claim"] if c["method_id"] in keep["method"]}
+                evidence = [e for e in records["evidence"] if e["claim_id"] in keep["claim"]]
+                keep["evidence"] = {e["id"] for e in evidence}
+                keep["source"] = {e["source_id"] for e in evidence}
+                records = {k: [r for r in rows if r["id"] in keep[k]] for k, rows in records.items()}
+            parent = {"method": "topic_id", "claim": "method_id", "evidence": "claim_id"}
+            hits = []
+            for rank, k in enumerate(KINDS):
+                if kind not in (None, k):
+                    continue
+                for row in records[k]:
+                    texts = [(text, _normal(text)) for text in _texts(row)]
+                    found = [w for w in words if any(_contains(w, normal) for _, normal in texts)]
+                    if not found:
+                        continue
+                    # Show the text that holds the most words; the ID alone says little.
+                    best = max(texts, key=lambda t: (sum(_contains(w, t[1]) for w in found), t[0] != row["id"]))
+                    word = next(w for w in found if _contains(w, best[1]))
+                    item = {"kind": k, "id": row["id"], "matched_words": len(found), "snippet": _snippet(best[0], word)}
+                    item.update({key: row[key] for key in ("title", "status", parent.get(k)) if key in row})
+                    hits.append((-len(found), rank, row["id"], item))
+            hits.sort(key=lambda hit: hit[:3])
+            return self._page([item for *_, item in hits[:limit]], len(hits), rev, topic=topic, kind=kind,
+                              query=query, words=words, coverage=coverage, ranked=True,
+                              search_scope="all_records" if kind is None else f"{kind}_records_only")
 
     def project_evidence(self, method_ids, revision):
         """Exact compact provenance for the supplied method subset; no topic coverage claim."""
@@ -541,6 +649,18 @@ def main(argv=None):
     list_methods.add_argument("--cursor")
     list_methods.add_argument("--scope")
     list_methods.add_argument("--status", choices=sorted(STATUS))
+    list_methods.add_argument("--detail", choices=sorted(DETAIL), default="full")
+    list_claims = sub.add_parser("list-claims")
+    list_claims.add_argument("--topic")
+    list_claims.add_argument("--status", choices=sorted(CLAIM_STATUS))
+    list_claims.add_argument("--source-id")
+    list_claims.add_argument("--limit", type=int, default=50)
+    list_claims.add_argument("--cursor")
+    search_records = sub.add_parser("search-records")
+    search_records.add_argument("query")
+    search_records.add_argument("--topic")
+    search_records.add_argument("--kind", choices=KINDS)
+    search_records.add_argument("--limit", type=int, default=20)
     search = sub.add_parser("search")
     search.add_argument("query")
     search.add_argument("--topic")

@@ -55,7 +55,8 @@ class WireTest(unittest.TestCase):
         self.assertEqual(b["result"]["protocolVersion"], "2025-11-25")
         tools = c["result"]["tools"]
         self.assertEqual({x["name"] for x in tools}, {"list_topics", "info", "list_methods",
-                                                     "search", "get_method", "get_claim", "get_evidence", "project_evidence"})
+                                                     "search", "get_method", "get_claim", "get_evidence", "project_evidence",
+                                                     "list_claims", "search_records"})
         self.assertTrue(all(x["annotations"]["readOnlyHint"] for x in tools))
         by_name = {x["name"]: x for x in tools}
         self.assertEqual(by_name["list_methods"]["inputSchema"]["properties"]["status"]["enum"],
