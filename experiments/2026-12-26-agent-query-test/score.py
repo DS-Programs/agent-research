@@ -12,6 +12,7 @@ from pathlib import Path
 REVISION = "git-a6ad88ec50b136aae7d6ed665120b2012a7bd349"
 LOCATOR = ("src/methods/meminference/repeatmem.py:156-162 (retrieval_budget); src/methods/memconstruct/openie.py:268-304,319-338,552 "
            "(_validated_call and context_failure_policy); prior static review research/2026-12-22-scope-and-version.md")
+LIMITATION = "Provider-specific behavior; retained errors and key expiry require reconciliation"
 CORE, OK_TOO = {"method-call-journal", "method-destination-key"}, {"method-durable-workflow"}
 FIELDS = {
     "Q1": {"claim_id": str, "source_revision": str, "locator": str}, "Q2": {"method_id": str, "limitation": str},
@@ -29,8 +30,9 @@ def broken(q, a):
     for k, kind in FIELDS[q].items():
         v = a[k]
         if a["found"] is False:
-            # null, or the untouched placeholder of the template
-            if isinstance(v, bool) or v not in (None, "", [], 0):
+            # null, or the untouched placeholder of the template, which has the type of the field
+            empty = {str: "", list: [], float: 0}[kind]
+            if v is not None and not (v == empty and not isinstance(v, bool) and isinstance(v, (int, float) if kind is float else kind)):
                 return f"{k} is filled although found is false"
         elif kind is float:
             if isinstance(v, bool) or not isinstance(v, (int, float)):
@@ -66,11 +68,9 @@ def grade(size, arm, answers, key):
             "Q8": lambda: (a["repeatmem_seconds"], a["full_scan_seconds"]) == (1.2, 13.1),
         }.get(q, lambda: ids == set(key[size][q]))()
         out[q] = "right" if ok else "wrong: value"
-        # Only the corpus's own wording can be checked by code. A paraphrase needs a person and isn't counted as right.
-        if q == "Q2" and ok:
-            text = " ".join(a["limitation"].lower().split())
-            if not ("behavior is provider-specific" in text and "retained errors and key expiry still require reconciliation" in text):
-                out[q] = "review"
+        # Code can only recognise the corpus sentence itself. Any other wording needs a person and isn't counted as right.
+        if q == "Q2" and ok and a["limitation"].strip().rstrip(".") != LIMITATION:
+            out[q] = "review"
     return out
 
 
