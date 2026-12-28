@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from kb import CLAIM_STATUS, KINDS, CursorError, KnowledgeDB, _normal, build
-from mcp_server import Server
+from kb import CLAIM_STATUS, KINDS, NOT_SEARCHED, CursorError, KnowledgeDB, _normal, _texts, build
+from mcp_server import TOOLS, Server
 
 CORPUS = Path(__file__).resolve().parent / "corpus.jsonl"
 
@@ -150,6 +150,35 @@ class ListAndSearch(unittest.TestCase):
         self.assertTrue(inside and inside <= everywhere)
         self.assertIn("source-plasmod-docs", inside)
         self.assertEqual(self.db.search_records("plasmod", topic="topic-harness")["total"], 0)
+
+    def test_zero_hits_promise_no_more_than_was_searched(self):
+        # Values that exist only in skipped fields, or outside the chosen kind, give zero hits.
+        # The pinned corpus keeps this true while the live one grows.
+        pinned = CORPUS.parent / "fixtures" / "corpus-2026-12-25.jsonl"
+        build(pinned, self.dir / "pinned.sqlite")
+        db = KnowledgeDB(pinned, self.dir / "pinned.sqlite")
+        self.assertGreater(db.list_claims(status="supported")["total"], 0)
+        self.assertEqual(db.search_records("supported")["total"], 0)
+        self.assertGreater(db.search_records("LatestVersion")["total"], 0)
+        self.assertEqual(db.search_records("LatestVersion", kind="topic")["total"], 0)
+        # Both descriptions must name every skipped field, the way out, and the limits of a zero.
+        readme = (CORPUS.parent / "README.md").read_text(encoding="utf-8")
+        described = TOOLS["search_records"][0]
+        for text in (described, readme):
+            for field in (*NOT_SEARCHED, "*_id", "*_ids"):
+                self.assertIn(field, text)
+        self.assertIn("does not mean that the knowledge base lacks", described)
+        self.assertIn("list_claims (status, source_id)", described)
+        self.assertIn("它不表示知識庫沒有這個主題", readme)
+        # Every field of the schema is either searched, or named as skipped, or a reference.
+        schema = json.loads((CORPUS.parent / "corpus.schema.json").read_text(encoding="utf-8"))["$defs"]
+        for kind, spec in schema.items():
+            if kind not in KINDS:
+                continue
+            for field, rule in spec["properties"].items():
+                row = {"id": "x", field: "needle"} if field != "id" else {"id": "needle"}
+                searched = "needle" in list(_texts(row))
+                self.assertEqual(searched, field not in NOT_SEARCHED and not field.endswith(("_id", "_ids")), (kind, field))
 
     def test_method_search_is_unchanged(self):
         self.assertEqual(self.db.search("LatestVersion")["search_scope"], "method_records_only")

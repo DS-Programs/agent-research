@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import sys
 
-from kb import (CLAIM_STATUS, DETAIL, KINDS, KnowledgeDB, STATUS, CorpusReadError, CursorError, IndexIntegrityError,
+from kb import (CLAIM_STATUS, DETAIL, KINDS, KnowledgeDB, NOT_SEARCHED, STATUS, CorpusReadError, CursorError, IndexIntegrityError,
                 ProjectionLimitError, RevisionError)
 
 VERSION = "2025-11-25"
@@ -38,9 +38,12 @@ TOOLS = {
     "search": ("Lexical search over method records only (not claims, evidence or sources). "
                "Zero hits does not mean the knowledge base lacks the term; use search_records for that.", {
         "query": string(1024), "topic": string(), "limit": integer(100)}, ["query"]),
-    "search_records": ("Literal word search over the text of all records: topics, methods, claims, evidence and sources. "
-                       "Compact hits with a snippet. Zero hits means that no record in this revision contains any of the "
-                       "words; other wording may still match.", {
+    "search_records": ("Literal word search over the text of topics, methods, claims, evidence and sources, within the "
+                       "given topic and kind. Compact hits with a snippet. Zero hits means only that no searched text in "
+                       "that selection holds any of the words, ignoring case and character width. It does not mean that "
+                       "the knowledge base lacks the subject: try other wording or drop the filters. Not searched: "
+                       + ", ".join(NOT_SEARCHED) + " and references to other records (*_id, *_ids). To select by those, "
+                       "use list_claims (status, source_id) or list_methods (status).", {
         "query": string(1024), "topic": string(), "kind": {**string(), "enum": list(KINDS)},
         "limit": integer(100)}, ["query"]),
     "get_method": ("Read a method by ID.", {"id": string(), "revision": REVISION}, ["id"]),

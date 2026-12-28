@@ -24,6 +24,8 @@ STATUS = {"current", "experimental", "historical"}
 CLAIM_STATUS = {"supported", "author_reported", "uncertain", "superseded", "contradicted"}
 KINDS = ("topic", "method", "claim", "evidence", "source")
 DETAIL = {"full", "compact"}
+# search_records skips these fields and every reference to another record (*_id, *_ids).
+NOT_SEARCHED = ("accessed_at", "coverage", "polarity", "record_type", "status")
 
 
 class IndexIntegrityError(ValueError):
@@ -313,8 +315,7 @@ def _contains(word, value):
 
 
 def _texts(row):
-    """Every searchable string of a record. References, enums and check dates are not text."""
-    skip = {"record_type", "status", "polarity", "coverage", "accessed_at"}
+    """Every searchable string of a record."""
 
     def walk(value):
         if isinstance(value, str):
@@ -326,7 +327,7 @@ def _texts(row):
             for item in value:
                 yield from walk(item)
     for key, value in sorted(row.items()):
-        if key not in skip and not key.endswith(("_id", "_ids")):
+        if key not in NOT_SEARCHED and not key.endswith(("_id", "_ids")):
             yield from walk(value)
 
 

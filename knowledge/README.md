@@ -43,7 +43,10 @@ python3 kb.py project-evidence --revision "$REVISION" method-cjk-alias method-re
 - `search` 只搜尋 method records 的確定性詞彙排名（不搜尋 claim、evidence 或 source），包括全形字元、短 CJK 別名及混合查詢中的 C++、C#、R&D 等符號別名（依空白分段保留；混合查詢忽略單獨 ASCII 字元與純標點分隔，單一 ASCII 英數查詢仍比對詞界）；回傳 search_scope=method_records_only，0 筆不能表示知識庫沒有該詞；可指定 `--topic`，不宣稱完整搜尋。尚不是 BM25、向量、語意搜尋。
 - `list-methods --detail compact` 只回 `id`、`title`、`aliases` 和 `status`，順序、總數和游標與完整版相同。只需要 ID 時用它，預設仍是完整內容。
 - `list-claims` 完整列出符合條件的 claim，可用 `--topic`、`--status`、`--source-id` 篩選，每列只有 `id`、`method_id` 和 `status`。游標綁定 revision 和篩選條件。不存在的 topic 或 source 是錯誤，不會回空清單。
-- `search-records` 逐字搜尋所有紀錄的文字：topic、method、claim、evidence、source。回傳精簡結果和片段，命中的詞越多排越前。0 筆表示這個 revision 沒有任何紀錄含有這些詞，換個說法仍可能找得到。`research/` 的長筆記不在 corpus revision 裡，所以不搜尋。
+- `search-records` 逐字搜尋 topic、method、claim、evidence、source 的文字，可用 `--topic`、`--kind` 限定範圍。回傳精簡結果和片段，命中的詞越多排越前。
+  - **0 筆只表示：** 在指定範圍的可搜尋文字裡，忽略大小寫和全形半形後，沒有這些詞。它不表示知識庫沒有這個主題。請換說法，或拿掉篩選再查。
+  - **不搜尋的欄位：** `accessed_at`、`coverage`、`polarity`、`record_type`、`status`，以及指向其他紀錄的 `*_id`、`*_ids`。要依狀態或來源找，用 `list-claims --status`、`--source-id` 或 `list-methods --status`。
+  - `research/` 的長筆記不在 corpus revision 裡，所以也不搜尋。
 - 用 `get-method` 取得實作與取捨，再讀 `claim_ids` 的 `get-claim`，最後按 `evidence_ids` 的 `get-evidence` 取得 source 的 URL、locator、revision 及限定範圍。三個 getter 可傳 `--revision <上述 corpus SHA256>`，避免在重建後混用版本。Getter 回傳頂層 corpus revision 與 evidence 內 source revision，二者語意不同。錯誤時 exit 非零，不以空陣列掩蓋錯誤。
 - 限制：list/search 1–100 筆，`list-claims`、`search-records` 相同。每次查詢仍會檢查整個索引，SQL 分頁尚未實作。
 
