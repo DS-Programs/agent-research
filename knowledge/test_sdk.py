@@ -30,7 +30,7 @@ class SDKIntegration(unittest.TestCase):
                         init=await s.initialize()
                         self.assertEqual(init.protocolVersion,"2025-11-25")
                         tools=(await s.list_tools()).tools
-                        self.assertEqual({t.name for t in tools},{"info","list_topics","list_methods","search","get_method","get_claim","get_evidence","project_evidence"})
+                        self.assertEqual({t.name for t in tools},{"info","list_topics","list_methods","search","get_method","get_claim","get_evidence","project_evidence","list_claims","search_records"})
                         self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
                         async def call(name,args):
                             r=await s.call_tool(name,args)
@@ -52,6 +52,10 @@ class SDKIntegration(unittest.TestCase):
                             bad=await s.call_tool(tool,{"id":id_,"revision":"0"*64})
                             self.assertTrue(bad.isError)
                         self.assertEqual(await call("search",{"query":"別名","limit":1}),db.search("別名",limit=1))
+                        claims=await call("list_claims",{"status":"author_reported"})
+                        self.assertEqual(claims,db.list_claims(status="author_reported"))
+                        self.assertEqual(await call("search_records",{"query":"LatestVersion"}),db.search_records("LatestVersion"))
+                        self.assertTrue((await s.call_tool("list_claims",{"topic":"topic-missing"})).isError)
                         self.assertTrue(matches(await call("project_evidence",{"method_ids":METHODS,"revision":rev})))
                         self.assertTrue((await s.call_tool("project_evidence",{"method_ids":METHODS,"revision":"0"*64})).isError)
             print("Official MCP SDK",importlib.metadata.version("mcp"),"real index, all topic pages and pinned getters verified")

@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import sys
 
-from kb import (KnowledgeDB, STATUS, CorpusReadError, CursorError, IndexIntegrityError,
+from kb import (CLAIM_STATUS, DETAIL, KINDS, KnowledgeDB, NOT_SEARCHED, STATUS, CorpusReadError, CursorError, IndexIntegrityError,
                 ProjectionLimitError, RevisionError)
 
 VERSION = "2025-11-25"
@@ -26,12 +26,26 @@ REVISION = {"type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[0-
 
 TOOLS = {
     "list_topics": ("List knowledge topics.", {}, []),
-    "list_methods": ("List methods for a topic with bounded pagination.", {
+    "list_methods": ("List methods for a topic with bounded pagination. Rows hold every field by default; "
+                     "detail=compact returns only id, title, aliases and status.", {
         "topic": string(), "limit": integer(100), "cursor": string(2048),
-        "scope": string(), "status": {**string(), "enum": sorted(STATUS)}}, ["topic"]),
+        "scope": string(), "status": {**string(), "enum": sorted(STATUS)},
+        "detail": {**string(), "enum": sorted(DETAIL)}}, ["topic"]),
+    "list_claims": ("Complete list of claims, filtered by topic, status or cited source, with bounded pagination. "
+                    "Compact rows: id, method_id and status.", {
+        "topic": string(), "status": {**string(), "enum": sorted(CLAIM_STATUS)}, "source_id": string(),
+        "limit": integer(100), "cursor": string(2048)}, []),
     "search": ("Lexical search over method records only (not claims, evidence or sources). "
-               "Zero hits does not mean the knowledge base lacks the term.", {
+               "Zero hits does not mean the knowledge base lacks the term; use search_records for that.", {
         "query": string(1024), "topic": string(), "limit": integer(100)}, ["query"]),
+    "search_records": ("Literal word search over the text of topics, methods, claims, evidence and sources, within the "
+                       "given topic and kind. Compact hits with a snippet. Zero hits means only that no searched text in "
+                       "that selection holds any of the words, ignoring case and character width. It does not mean that "
+                       "the knowledge base lacks the subject: try other wording or drop the filters. Not searched: "
+                       + ", ".join(NOT_SEARCHED) + " and references to other records (*_id, *_ids). To select by those, "
+                       "use list_claims (status, source_id) or list_methods (status).", {
+        "query": string(1024), "topic": string(), "kind": {**string(), "enum": list(KINDS)},
+        "limit": integer(100)}, ["query"]),
     "get_method": ("Read a method by ID.", {"id": string(), "revision": REVISION}, ["id"]),
     "get_evidence": ("Read evidence by ID.", {"id": string(), "revision": REVISION}, ["id"]),
     "get_claim": ("Read a claim by ID.", {"id": string(), "revision": REVISION}, ["id"]),
