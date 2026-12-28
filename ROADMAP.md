@@ -123,6 +123,7 @@ CLI / scheduler / event ingress
 - 新增 [Agent acceptance](knowledge/acceptance/README.md)：固定 12/25 corpus 的 retrieval topic 8 方法、9 路徑；guided／unguided 共用 oracle，將回答中的精確證據與實際 server 查詢序列分別評分。已通過真實 MCP SDK 參考臂及 47 項 Python 3.12 測試。Codex CLI 在雲端唯讀環境初始化中止，沒有執行模型；Claude CLI 未安裝。先提供使用者現有 Agent 可重跑的驗收方法，勿把資料層測試宣稱為模型成功。
 - 尚待：大 corpus 的可擴展索引、實際外部來源增量匯入及歷史 revision 管理、同名異物與正負範圍更完整的查詢、獨立 holdout 排名評測、既有 Agent 真實查詢驗證。先讓使用者用現有 Coding Agent 試用，不要求換 Harness。
 - 12/26 原型整合：[十個原型的查詢入口與 v2 待議](knowledge/prototype-integration.md)，以既有 schema 納入 12 筆有實測來源的 claim、24 筆支持／限定 evidence、10 筆 source，擴為 157 筆 canonical records（28 方法）。模擬結果不等於真實 Agent 表現。先深化證據與真實 Coding Agent 查詢；O(n) 完整檢查及 SQL 分頁優化暫緩。資料模型 v2 尚待討論，不以此整合預先決定。
+- 保留待辦：將版本與 scope 的正負條件、舊版有效時間及有類型的衝突關係加入查詢契約；用 FEB-30 的 trajectory-first 設計作擴充驗收。這些仍屬 M1 的後續研究，資料模型 v2 尚待討論，不在本次原型整合預先決定。
 - M1 進入可用 beta、充分實測後，再進 M2 組合 runtime adapters 與既有原型。
 
 ## 日常研究與進度制度
