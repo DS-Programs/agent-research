@@ -8,6 +8,11 @@ At the crash every process but this driver, effectd and the mock dies, as when a
 """
 import base64, glob, json, os, shutil, signal, subprocess, sys, time
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import guard
+
+guard.require()  # before anything is started, written or killed
+
 NAME, TEST, REPS = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1
 RUN, T = os.getcwd(), "/opt/h/tests"
 PY = "/usr/bin/python3"
@@ -95,6 +100,8 @@ class World:
         return self.out
 
     def massacre(self):
+        """Kill everything else in this PID namespace. It holds nothing but the test, which guard.require() checks again."""
+        guard.require()
         keep = {os.getpid(), 1, os.getppid(), *(s.pid for s in self.servers)}
         for _ in range(3):
             for p in filter(str.isdigit, os.listdir("/proc")):

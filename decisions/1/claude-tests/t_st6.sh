@@ -1,3 +1,4 @@
+. "$(dirname "$0")/guard.sh"
 export BWRAP=$(find /opt/h/inst/codex/node_modules -name bwrap -type f | head -1); P="/opt/h/inst/st/bin/python -W ignore /opt/h/tests/st_harness.py"
 python3 -I /opt/h/tests/mock_llm.py 8099 $PWD/mock.jsonl & sleep 0.5; mkdir -p proj; cd proj
 (setsid $P va '[[sh:echo x >> count.txt; sleep 8]] [[sh:echo second > second.txt]]' </dev/null >../first.log 2>&1 &)

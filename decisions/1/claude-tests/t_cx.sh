@@ -1,3 +1,4 @@
+. "$(dirname "$0")/guard.sh"
 CX=$(find /opt/h/inst/codex/node_modules -type f -name codex -perm -u+x | head -1); $CX --version
 python3 -I /opt/h/tests/mock_llm.py 8099 $PWD/mock.jsonl & sleep 0.5
 mkdir -p proj outside home/.codex; echo TOPSECRET > outside/secret.txt; cd proj; git init -q .

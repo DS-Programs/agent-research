@@ -1,3 +1,4 @@
+. "$(dirname "$0")/guard.sh"
 export SHELL=/bin/bash
 python3 -I /opt/h/tests/mock_llm.py 8099 $PWD/mock.jsonl & sleep 0.5
 mkdir -p proj outside app; ln -s /opt/h/inst/pi/node_modules app/node_modules; cp /opt/h/tests/pd_harness.mjs app/; echo TOPSECRET > outside/secret.txt; cd proj

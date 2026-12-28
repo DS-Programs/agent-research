@@ -1,3 +1,4 @@
+. "$(dirname "$0")/guard.sh"
 PI="node /opt/h/inst/pi/node_modules/@earendil-works/pi-coding-agent/$(node -p "Object.values(require('/opt/h/inst/pi/node_modules/@earendil-works/pi-coding-agent/package.json').bin)[0]")"
 export PI_OFFLINE=1
 python3 -I /opt/h/tests/mock_llm.py 8099 $PWD/mock.jsonl & sleep 0.5

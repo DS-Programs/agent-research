@@ -1,3 +1,4 @@
+. "$(dirname "$0")/guard.sh"
 python3 -I /opt/h/tests/mock_llm.py 8099 $PWD/mock.jsonl & sleep 0.5
 mkdir -p proj app; ln -s /opt/h/inst/pi/node_modules app/node_modules; cp /opt/h/tests/pd_hot.mjs app/; cd proj
 export BWRAP=$(find /opt/h/inst/codex/node_modules -name bwrap -type f | head -1)

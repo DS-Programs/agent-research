@@ -1,3 +1,4 @@
+. "$(dirname "$0")/guard.sh"
 OC="/opt/h/inst/opencode/node_modules/@opencode/cli-linux-x64/bin/opencode"
 python3 -I /opt/h/tests/mock_llm.py 8099 $PWD/mock.jsonl & sleep 0.5
 export OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1
