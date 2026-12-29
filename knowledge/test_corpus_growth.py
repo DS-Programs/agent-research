@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from kb import KnowledgeDB, build
+from test_projection import sdk
 
 ROOT = Path(__file__).resolve().parent
 CORPUS = ROOT / "corpus.jsonl"
@@ -152,15 +153,15 @@ class GrowthAcceptance(unittest.TestCase):
                     str(ROOT/"mcp_server.py"),"--corpus",str(CORPUS),"--db",str(index)])
                 async with stdio_client(params) as (read,write):
                     async with ClientSession(read,write) as s:
-                        self.assertEqual((await s.initialize()).protocolVersion,"2025-11-25")
+                        self.assertEqual(sdk(await s.initialize(),"protocolVersion"),"2025-11-25")
                         ids=["method-plasmod-dual-plane","method-evidence-oracle-eval","method-retained-snapshot-refs","method-prov-invalidation-order"]
                         result=await s.call_tool("project_evidence",{"method_ids":ids,"revision":rev})
-                        self.assertFalse(result.isError)
-                        out=result.structuredContent
+                        self.assertFalse(sdk(result,"isError"))
+                        out=sdk(result,"structuredContent")
                         self.assertEqual(out,db.project_evidence(ids,rev))
                         self.assertEqual({tuple(x[k] for k in KEYS) for x in out["paths"]},EXPECTED_NEW_PATHS)
                         stale=await s.call_tool("project_evidence",{"method_ids":ids,"revision":ALPHA_REV})
-                        self.assertTrue(stale.isError)
+                        self.assertTrue(sdk(stale,"isError"))
         asyncio.run(run())
 
 if __name__=="__main__":unittest.main()
