@@ -56,9 +56,9 @@ class ListAndSearch(unittest.TestCase):
             for status in [None, *sorted(CLAIM_STATUS)]:
                 for source_id in sources:
                     with self.subTest(topic=topic, status=status, source_id=source_id):
-                        page = self.db.list_claims(topic, status, source_id, limit=100)
-                        self.assertEqual([c["id"] for c in page["items"]], self.expected_claims(topic, status, source_id))
-                        for c in page["items"]:
+                        items, _ = self.all_pages(self.db.list_claims, 100, topic=topic, status=status, source_id=source_id)
+                        self.assertEqual([c["id"] for c in items], self.expected_claims(topic, status, source_id))
+                        for c in items:
                             full = self.rows["claim"][c["id"]]
                             self.assertEqual(c, {k: full[k] for k in ("id", "method_id", "status")})
 
