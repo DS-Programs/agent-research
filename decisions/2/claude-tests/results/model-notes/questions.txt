@@ -1,0 +1,12 @@
+q0060	When should meetings not be booked?
+q0061	Which CI system is in use?
+q0062	Do I have any siblings?
+q0063	How should source code be indented?
+q0064	Who is the biggest client?
+q0065	Why did the site go down?
+q0066	How should comparisons be presented?
+q0067	Which programming language was ruled out?
+q0068	哪一天適合發布新版？
+q0069	通勤路線偏好是什麼？
+q0070	Who has to approve a quotation?
+q0071	備份放在哪裡？
