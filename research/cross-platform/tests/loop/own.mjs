@@ -1,6 +1,7 @@
 // The small own loop from decision 1: own journal, only pi-ai below it. usage: node own.mjs VENDOR PROMPT ("-" resumes)
 // Changed for this test: one shell per system (common.mjs), crash points, and "cancel" on standard input instead of Ctrl-C.
 import { DatabaseSync } from "node:sqlite";
+import { writeFileSync } from "node:fs";
 import { isContextOverflow } from "@earendil-works/pi-ai/utils/overflow";
 import { retryAssistantCall } from "@earendil-works/pi-ai/utils/retry";
 import { models, shell, WINDOW } from "./common.mjs";
@@ -13,7 +14,7 @@ const db = new DatabaseSync(process.env.DB);
 db.exec("pragma journal_mode=wal; pragma synchronous=full; create table if not exists log(seq integer primary key, event text)");
 const [crashAt, crashCount] = (process.env.CRASH ?? "").split(":");
 let passed = 0;
-const point = (name) => { if (name === crashAt && ++passed === Number(crashCount)) process.kill(process.pid, "SIGKILL"); };
+const point = (name) => { if (name === crashAt && ++passed === Number(crashCount)) { writeFileSync(`${process.env.DB}.crashed`, process.env.CRASH); process.kill(process.pid, "SIGKILL"); } };
 const append = (event) => db.prepare("insert into log(event) values(?)").run(JSON.stringify(event));
 const events = () => db.prepare("select seq, event from log order by seq").all().map((r) => ({ seq: r.seq, ...JSON.parse(r.event) }));
 

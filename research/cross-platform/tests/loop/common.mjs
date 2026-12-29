@@ -25,11 +25,18 @@ export const shell = (command, signal) => new Promise((resolve, reject) => {
     ? spawn("cmd.exe", ["/d", "/s", "/c", `"${command}"`], { windowsVerbatimArguments: true, stdio: ["ignore", "pipe", "pipe"] })
     : spawn("sh", ["-c", command], { detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let text = "";
-  const kill = () => { try { WIN ? spawnSync("taskkill", ["/pid", String(p.pid), "/t", "/f"]) : process.kill(-p.pid, "SIGKILL"); } catch {} };
+  let note = "";
+  const kill = () => {
+    try {
+      if (!WIN) return void process.kill(-p.pid, "SIGKILL");
+      const r = spawnSync("taskkill", ["/pid", String(p.pid), "/t", "/f"], { encoding: "utf8" });
+      if (r.error || r.status) note = ` (taskkill failed: ${r.error?.message ?? `${r.status} ${r.stderr}`})`;
+    } catch (error) { note = ` (kill failed: ${error.message})`; }
+  };
   signal?.addEventListener("abort", kill, { once: true });
   p.stdout.on("data", (d) => { text += d; });
   p.stderr.on("data", (d) => { text += d; });
-  p.on("close", (code) => { signal?.removeEventListener("abort", kill); signal?.aborted ? reject(new Error("aborted")) : resolve(text + (code ? `\n[exit ${code}]` : "")); });
+  p.on("close", (code) => { signal?.removeEventListener("abort", kill); signal?.aborted ? reject(new Error("aborted" + note)) : resolve(text + (code ? `\n[exit ${code}]` : "")); });
 });
 
 // One process per session: SQLite drops this lock when its process dies, so a crash never leaves it behind.

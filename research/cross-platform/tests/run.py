@@ -1,6 +1,6 @@
 """Runs every part and prints one JSON line per result. Python standard library only.
 
-usage: python run.py [PART ...]        parts: platform files swap loop knowledge
+usage: python run.py [PART ...]        parts: judges platform files swap loop knowledge
 ok true or false counts; ok null only reports how this system behaves.
 The exit code is 1 when any result is false or a part breaks. In GitHub Actions a table goes to the job summary.
 """
@@ -8,7 +8,7 @@ import json, os, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PARTS = {"platform": 60, "files": 180, "swap": 60, "loop": 420, "knowledge": 300}  # seconds allowed
+PARTS = {"judges": 60, "platform": 60, "files": 180, "swap": 60, "loop": 420, "knowledge": 300}  # seconds allowed
 
 sys.stdout.reconfigure(encoding="utf-8")
 rows, failed = [], False

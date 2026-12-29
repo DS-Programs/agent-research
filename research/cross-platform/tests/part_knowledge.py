@@ -17,9 +17,18 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     env = {**os.environ, "KB_MCP_TEST_DB": str(kb / "index.sqlite"), "KB_MCP_TEST_CORPUS": str(kb / "corpus.jsonl")}
     run = lambda *a, cwd=kb: subprocess.run([sys.executable, *a], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     say("corpus has unix line ends", b"\r" not in (kb / "corpus.jsonl").read_bytes())
-    for args in (("validate",), ("build",), ("search", "\u6536\u6a94"), ("search", "prompt injection")):
+    for args in (("validate",), ("build",), ("search", "\u9694\u96e2"), ("search", "prompt injection")):
         p = run("kb.py", *args)
-        say("kb.py " + " ".join(args), p.returncode == 0 and bool(p.stdout.strip()), **({} if p.returncode == 0 else {"error": p.stderr[-400:]}))
+        try:
+            found = json.loads(p.stdout)
+        except ValueError:
+            found = {}
+        want = {"validate": lambda: found["counts"]["method"] > 0, "build": lambda: found["counts"]["method"] > 0, "search": lambda: found["total"] >= len(found["items"]) > 0}[args[0]]
+        try:
+            good = p.returncode == 0 and want()
+        except (KeyError, TypeError):
+            good = False
+        say("kb.py " + " ".join(args), good, **({"total": found.get("total")} if args[0] == "search" else {}), **({} if good else {"error": (p.stderr or p.stdout)[-400:]}))
     for folder in (kb, repo / "experiments" / "2026-12-18-durable-call-journal"):
         p = run("-m", "unittest", cwd=folder)
         m = re.search(r"Ran (\d+) tests?", p.stderr)
