@@ -306,12 +306,18 @@ def _words(q):
     return words or [q]
 
 
-def _contains(word, value):
+def _find(word, value):
+    """Where a normalized word matches in a normalized value, or -1."""
     if len(word) == 1 and word.isascii() and word.isalnum():
         # A bare ASCII letter/digit is a token, not an arbitrary
         # substring of unrelated words. Short CJK remains searchable.
-        return re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", value) is not None
-    return word in value
+        match = re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", value)
+        return match.start() if match else -1
+    return value.find(word)
+
+
+def _contains(word, value):
+    return _find(word, value) >= 0
 
 
 def _texts(row):
@@ -332,10 +338,27 @@ def _texts(row):
 
 
 def _snippet(text, word, width=200):
-    folded = text.casefold()
-    # Only cut around the match when folding kept every position.
-    at = folded.find(word) if len(folded) == len(text) else -1
-    start = max(0, at - width // 4)
+    """The original text around the match that the search found in the normalized text.
+
+    A match of at most `width` original characters is always shown whole. A longer one is cut at its end.
+    """
+    # Normalizing moves positions (full width, ligatures, runs of spaces), so look for the
+    # shortest prefix of the original whose normalized form is longer than a given length.
+    def prefix(length):
+        low, high = 0, len(text)
+        while low < high:
+            middle = (low + high) // 2
+            if len(_normal(text[:middle])) > length:
+                high = middle
+            else:
+                low = middle + 1
+        return low
+    at = _find(word, _normal(text))
+    begin, end = prefix(at) - 1, prefix(at + len(word) - 1)
+    # A combining mark adds no length, so it may still be missing from the end of the match.
+    while end < len(text) and end - begin < width and word not in _normal(text[begin:end]):
+        end += 1
+    start = max(0, begin - max(0, min(width // 4, width - (end - begin))))
     return ("…" if start else "") + text[start:start + width] + ("…" if start + width < len(text) else "")
 
 
@@ -565,11 +588,14 @@ class KnowledgeDB:
                     # Show the text that holds the most words; the ID alone says little.
                     best = max(texts, key=lambda t: (sum(_contains(w, t[1]) for w in found), t[0] != row["id"]))
                     word = next(w for w in found if _contains(w, best[1]))
-                    item = {"kind": k, "id": row["id"], "matched_words": len(found), "snippet": _snippet(best[0], word)}
+                    item = {"kind": k, "id": row["id"], "matched_words": len(found), "snippet": (best[0], word)}
                     item.update({key: row[key] for key in ("title", "status", parent.get(k)) if key in row})
                     hits.append((-len(found), rank, row["id"], item))
             hits.sort(key=lambda hit: hit[:3])
-            return self._page([item for *_, item in hits[:limit]], len(hits), rev, topic=topic, kind=kind,
+            shown = [item for *_, item in hits[:limit]]
+            for item in shown:
+                item["snippet"] = _snippet(*item["snippet"])
+            return self._page(shown, len(hits), rev, topic=topic, kind=kind,
                               query=query, words=words, coverage=coverage, ranked=True,
                               search_scope="all_records" if kind is None else f"{kind}_records_only")
 
