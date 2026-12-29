@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from kb import build, KnowledgeDB
 from test_kb import GOLD, CORPUS
-from test_projection import METHODS, matches
+from test_projection import METHODS, matches, sdk
 
 ROOT=Path(__file__).resolve().parent
 
@@ -28,14 +28,14 @@ class SDKIntegration(unittest.TestCase):
                 async with stdio_client(server) as (read,write):
                     async with ClientSession(read,write) as s:
                         init=await s.initialize()
-                        self.assertEqual(init.protocolVersion,"2025-11-25")
+                        self.assertEqual(sdk(init,"protocolVersion"),"2025-11-25")
                         tools=(await s.list_tools()).tools
                         self.assertEqual({t.name for t in tools},{"info","list_topics","list_methods","search","get_method","get_claim","get_evidence","project_evidence","list_claims","search_records"})
-                        self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
+                        self.assertTrue(all(sdk(t.annotations,"readOnlyHint") for t in tools))
                         async def call(name,args):
                             r=await s.call_tool(name,args)
-                            self.assertFalse(r.isError)
-                            return r.structuredContent
+                            self.assertFalse(sdk(r,"isError"))
+                            return sdk(r,"structuredContent")
                         self.assertEqual(await call("info",{}),db.info())
                         for topic,expected in GOLD.items():
                             cursor=None;found=set()
@@ -50,14 +50,14 @@ class SDKIntegration(unittest.TestCase):
                         for tool,id_ in [("get_method","method-repeatmem"),("get_claim","claim-repeatmem-code"),("get_evidence","evidence-repeatmem-code")]:
                             self.assertEqual(await call(tool,{"id":id_,"revision":rev}),getattr(db,tool)(id_,revision=rev))
                             bad=await s.call_tool(tool,{"id":id_,"revision":"0"*64})
-                            self.assertTrue(bad.isError)
+                            self.assertTrue(sdk(bad,"isError"))
                         self.assertEqual(await call("search",{"query":"別名","limit":1}),db.search("別名",limit=1))
                         claims=await call("list_claims",{"status":"author_reported"})
                         self.assertEqual(claims,db.list_claims(status="author_reported"))
                         self.assertEqual(await call("search_records",{"query":"LatestVersion"}),db.search_records("LatestVersion"))
-                        self.assertTrue((await s.call_tool("list_claims",{"topic":"topic-missing"})).isError)
+                        self.assertTrue(sdk(await s.call_tool("list_claims",{"topic":"topic-missing"}),"isError"))
                         self.assertTrue(matches(await call("project_evidence",{"method_ids":METHODS,"revision":rev})))
-                        self.assertTrue((await s.call_tool("project_evidence",{"method_ids":METHODS,"revision":"0"*64})).isError)
+                        self.assertTrue(sdk(await s.call_tool("project_evidence",{"method_ids":METHODS,"revision":"0"*64}),"isError"))
             print("Official MCP SDK",importlib.metadata.version("mcp"),"real index, all topic pages and pinned getters verified")
         asyncio.run(run())
 

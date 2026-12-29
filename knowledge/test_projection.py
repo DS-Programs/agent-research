@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import sqlite3
 import subprocess
@@ -38,6 +39,10 @@ def matches(output):
     paths = [tuple(row[k] for k in KEYS) for row in output["paths"]]
     return (output["revision"] == PIN and [x["id"] for x in output["methods"]] == METHODS
             and len(paths) == len(GOLD) and set(paths) == GOLD)
+
+def sdk(value, name):
+    """A field of an MCP SDK object: version 1 keeps the wire name (isError), version 2 uses is_error."""
+    return getattr(value, name) if hasattr(value, name) else getattr(value, re.sub("([A-Z])", lambda m: "_" + m[1].lower(), name))
 
 
 class ProjectionTests(unittest.TestCase):
