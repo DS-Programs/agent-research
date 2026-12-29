@@ -39,6 +39,7 @@ class Guard(unittest.TestCase):
         for env in ({}, same):
             for test in ("t3", "t4", "t6"):
                 self.refused([sys.executable, f"{HERE}/driver.py", "scratch", test], env)
+            self.refused([sys.executable, f"{HERE}/pilot.py", "own", "retry"], env)
             for script in SCRIPTS:
                 self.refused(["bash", script], env)
 
@@ -50,8 +51,11 @@ class Guard(unittest.TestCase):
         for path in glob.glob(f"{HERE}/*.py") + glob.glob(f"{HERE}/*.mjs"):
             with open(path) as f:
                 text = f.read()
+            # common.mjs may stop the process group that it started itself, nothing else
+            if os.path.basename(path) == "common.mjs":
+                text = text.replace('process.kill(-p.pid, "SIGKILL")', "")
             if path != os.path.realpath(__file__) and re.search(r"os\.kill|pkill|process\.kill", text):
-                self.assertEqual(os.path.basename(path), "driver.py")
+                self.assertIn(os.path.basename(path), ("driver.py", "pilot.py"))
                 self.assertLess(text.index("\nguard.require()"), text.index("class World"))
                 self.assertIn("guard.require()\n        keep =", text)
 
