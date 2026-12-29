@@ -338,17 +338,27 @@ def _texts(row):
 
 
 def _snippet(text, word, width=200):
-    """The original text around the match that the search found in the normalized text."""
+    """The original text around the match that the search found in the normalized text.
+
+    A match of at most `width` original characters is always shown whole. A longer one is cut at its end.
+    """
     # Normalizing moves positions (full width, ligatures, runs of spaces), so look for the
-    # shortest prefix of the original whose normalized form reaches past the start of the match.
-    at, low, high = _find(word, _normal(text)), 0, len(text)
-    while low < high:
-        middle = (low + high) // 2
-        if len(_normal(text[:middle])) > at:
-            high = middle
-        else:
-            low = middle + 1
-    start = max(0, low - 1 - width // 4)
+    # shortest prefix of the original whose normalized form is longer than a given length.
+    def prefix(length):
+        low, high = 0, len(text)
+        while low < high:
+            middle = (low + high) // 2
+            if len(_normal(text[:middle])) > length:
+                high = middle
+            else:
+                low = middle + 1
+        return low
+    at = _find(word, _normal(text))
+    begin, end = prefix(at) - 1, prefix(at + len(word) - 1)
+    # A combining mark adds no length, so it may still be missing from the end of the match.
+    while end < len(text) and end - begin < width and word not in _normal(text[begin:end]):
+        end += 1
+    start = max(0, begin - max(0, min(width // 4, width - (end - begin))))
     return ("…" if start else "") + text[start:start + width] + ("…" if start + width < len(text) else "")
 
 

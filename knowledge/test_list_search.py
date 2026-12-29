@@ -162,7 +162,11 @@ class ListAndSearch(unittest.TestCase):
                 ("ligature inside the match", filler + "ｅﬃcient", "efficient", "ｅﬃcient"),
                 ("CJK", "知識" * 200 + "冪等" + "知識" * 200, "冪等", "冪等"),
                 ("a lone letter is a word, not part of one", "cache " * 60 + "in C today", "C", "in C today"),
-                ("at the start", "LateMatch " + "x" * 400, "LateMatch", "LateMatch")):
+                ("at the start", "LateMatch " + "x" * 400, "LateMatch", "LateMatch"),
+                ("a long match fits", filler + "y" * 160, "y" * 160, "y" * 160),
+                ("a long match with marks fits", filler + "e\u0301" * 90, "\u00e9" * 90, "e\u0301" * 90),
+                ("a match of the full width", filler + "y" * 200 + " z", "y" * 200, "y" * 200),
+                ("a longer match is cut at its end", filler + "y" * 260, "y" * 260, "y" * 200)):
             with self.subTest(name):
                 corpus, index = self.dir / "snippet.jsonl", self.dir / "snippet.sqlite"
                 topic = {**self.rows["topic"]["topic-retrieval"], "description": text}
