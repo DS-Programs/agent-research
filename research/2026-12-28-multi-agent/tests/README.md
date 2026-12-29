@@ -1,6 +1,6 @@
 # 機制測試（2026-12-28）
 
-都不用模型、不連網、不花錢。結果在 `results.txt`，環境是 Linux、Python 3.13.18、git 2.43.0、Node 22.24.0。
+都不用模型、不連網、不花錢。輸出貼在 [#34](https://github.com/DS-Programs/agent-research/pull/34)，環境是 Linux、Python 3.13.18、git 2.43.0、Node 22.24.0。
 
 | 檔案 | 測什麼 | 怎麼跑 |
 |---|---|---|

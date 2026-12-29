@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -40,34 +41,66 @@ class IntegrityReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(IndexIntegrityError, "unsupported index format"):
             KnowledgeDB(self.corpus, self.index)
 
+    def _records(self, path):
+        """What SQLite itself reads from the table, without kb.py's checks."""
+        with closing(sqlite3.connect(path)) as conn:
+            try:
+                return conn.execute("SELECT * FROM records ORDER BY id").fetchall()
+            except sqlite3.Error:
+                return "unreadable"
+
+    def _flip_record_keys(self, raw):
+        """Damage every copy of one record key. A copy that SQLite still reads must be refused.
+        SQLite also leaves old copies in unused space; damaging those must change nothing."""
+        path = self.root / "damaged.sqlite"
+        path.write_bytes(raw)
+        rows, valid = self._records(path), KnowledgeDB(self.corpus, path)
+        operations = [
+            lambda db: db.list_methods("topic-retrieval"),
+            lambda db: db.info(),
+            lambda db: db.get_method("method-repeatmem"),
+        ]
+        expected = [operation(valid) for operation in operations]
+        self.assertGreater(expected[0]["total"], 0)
+        key = b"method-repeatmemmethodtopic-retrieval"
+        refused = unused = 0
+        offset = -1
+        while (offset := raw.find(key, offset + 1)) >= 0:
+            for delta in (0, len(b"method-repeatmem"), len(b"method-repeatmemmethod")):
+                with self.subTest(pos=offset, delta=delta):
+                    damaged = bytearray(raw)
+                    damaged[offset + delta] ^= 1
+                    path.write_bytes(damaged)
+                    read = self._records(path) != rows
+                    db = KnowledgeDB(self.corpus, path, eager=False)
+                    for operation, result in zip(operations, expected):
+                        if read:
+                            with self.assertRaises(IndexIntegrityError):
+                                operation(db)
+                        else:
+                            self.assertEqual(operation(db), result)
+                    refused, unused = refused + read, unused + (not read)
+        return refused, unused
+
     def test_f01_physical_record_key_corruption_fails_closed(self):
         # Mutate a primary-table key and the query's kind/topic bytes in the
         # SQLite file, not the corpus. Verify actual enumeration and counts.
-        valid = KnowledgeDB(self.corpus, self.index)
-        expected = valid.list_methods("topic-retrieval")
-        self.assertGreater(expected["total"], 0)
         raw = self.index.read_bytes()
+        refused, unused = self._flip_record_keys(raw)
+        self.assertEqual(refused, 3, "the key of the one stored record, damaged in three places")
+        # The same key in space that no page uses: accepted, and nothing else changes.
+        page = int.from_bytes(raw[16:18], "big")
         key = b"method-repeatmemmethodtopic-retrieval"
-        positions = []
-        offset = -1
-        while (offset := raw.find(key, offset + 1)) >= 0:
-            positions.append(offset)
-        self.assertTrue(positions, "test fixture must contain the actual record key")
-        for pos in positions:
-            for delta in (0, len(b"method-repeatmem"), len(b"method-repeatmemmethod")):
-                with self.subTest(pos=pos, delta=delta):
-                    damaged = bytearray(raw)
-                    damaged[pos + delta] ^= 1
-                    path = self.root / "damaged.sqlite"
-                    path.write_bytes(damaged)
-                    db = KnowledgeDB(self.corpus, path, eager=False)
-                    for operation in (
-                        lambda: db.list_methods("topic-retrieval"),
-                        db.info,
-                        lambda: db.get_method("method-repeatmem"),
-                    ):
-                        with self.assertRaises(IndexIntegrityError):
-                            operation()
+        for start in range(page, len(raw), page):
+            header = 12 if raw[start] in (2, 5) else 8
+            gap = header + 2 * int.from_bytes(raw[start + 3:start + 5], "big")
+            if raw[start] in (2, 5, 10, 13) and int.from_bytes(raw[start + 5:start + 7], "big") - gap > len(key):
+                break
+        else:
+            self.fail("no page with enough unused space")
+        copy = bytearray(raw)
+        copy[start + gap:start + gap + len(key)] = key
+        self.assertEqual(self._flip_record_keys(bytes(copy)), (3, unused + 3))
 
     def test_f01_structural_check_detects_divergent_secondary_lookup(self):
         # Artificially re-introduce the old lookup index to ensure the SQLite
