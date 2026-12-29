@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from kb import CLAIM_STATUS, KINDS, NOT_SEARCHED, CursorError, KnowledgeDB, _normal, _texts, build
+from kb import CLAIM_STATUS, KINDS, NOT_SEARCHED, CursorError, KnowledgeDB, _contains, _normal, _texts, build
 from mcp_server import TOOLS, Server
 
 CORPUS = Path(__file__).resolve().parent / "corpus.jsonl"
@@ -150,6 +150,39 @@ class ListAndSearch(unittest.TestCase):
         self.assertTrue(inside and inside <= everywhere)
         self.assertIn("source-plasmod-docs", inside)
         self.assertEqual(self.db.search_records("plasmod", topic="topic-harness")["total"], 0)
+
+    def test_snippet_shows_the_match_where_normalizing_moves_it(self):
+        filler = "x" * 220 + " "
+        for name, text, query, shown in (
+                ("full width", filler + "ＬａｔｅＭａｔｃｈ", "LateMatch", "ＬａｔｅＭａｔｃｈ"),
+                ("casefold grows", "ß" * 300 + " LateMatch " + "ß" * 300, "latematch", "LateMatch"),
+                ("compatibility form grows", "\ufdfa" * 300 + " LateMatch", "LateMatch", "LateMatch"),
+                ("spaces shrink", "a" + " " * 500 + "b " * 100 + "LateMatch", "LateMatch", "LateMatch"),
+                ("marks compose", "e\u0301" * 300 + " LateMatch", "LateMatch", "LateMatch"),
+                ("ligature inside the match", filler + "ｅﬃcient", "efficient", "ｅﬃcient"),
+                ("CJK", "知識" * 200 + "冪等" + "知識" * 200, "冪等", "冪等"),
+                ("a lone letter is a word, not part of one", "cache " * 60 + "in C today", "C", "in C today"),
+                ("at the start", "LateMatch " + "x" * 400, "LateMatch", "LateMatch"),
+                ("a long match fits", filler + "y" * 160, "y" * 160, "y" * 160),
+                ("a long match with marks fits", filler + "e\u0301" * 90, "\u00e9" * 90, "e\u0301" * 90),
+                ("a match of the full width", filler + "y" * 200 + " z", "y" * 200, "y" * 200),
+                ("a longer match is cut at its end", filler + "y" * 260, "y" * 260, "y" * 200)):
+            with self.subTest(name):
+                corpus, index = self.dir / "snippet.jsonl", self.dir / "snippet.sqlite"
+                topic = {**self.rows["topic"]["topic-retrieval"], "description": text}
+                corpus.write_text(json.dumps(topic) + "\n", encoding="utf-8")
+                build(corpus, index)
+                page = KnowledgeDB(corpus, index).search_records(query)
+                self.assertEqual(page["total"], 1)
+                snippet = page["items"][0]["snippet"]
+                self.assertIn(shown, snippet)
+                self.assertIn(snippet.strip("…"), text)  # Always the original text, never the normalized one.
+                self.assertLessEqual(len(snippet), 202)
+
+    def test_every_snippet_of_the_corpus_shows_a_match(self):
+        for word in ("mcp", "source", "a", "r", "研究"):
+            for hit in self.db.search_records(word, limit=100)["items"]:
+                self.assertTrue(_contains(word, _normal(hit["snippet"])), (word, hit))
 
     def test_zero_hits_promise_no_more_than_was_searched(self):
         # Values that exist only in skipped fields, or outside the chosen kind, give zero hits.

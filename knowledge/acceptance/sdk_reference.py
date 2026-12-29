@@ -16,6 +16,8 @@ from score import check_answer, check_trace, load, read_trace, ORACLE
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
+sys.path.insert(0,str(ROOT))
+from test_projection import sdk
 
 async def run(out,corpus,db):
     gold=load(ORACLE)
@@ -29,17 +31,17 @@ async def run(out,corpus,db):
       async with ClientSession(rr,ww) as session:
         init=await session.initialize()
         tools=await session.list_tools()
-        assert init.protocolVersion=="2025-11-25"
+        assert sdk(init,"protocolVersion")=="2025-11-25"
         assert "project_evidence" in {t.name for t in tools.tools}
         top=await session.call_tool("list_topics",{})
-        assert not top.isError and "topic-retrieval" in {t["id"] for t in top.structuredContent["items"]}
+        assert not sdk(top,"isError") and "topic-retrieval" in {t["id"] for t in sdk(top,"structuredContent")["items"]}
         ids=[];cursor=None;revision=None
         while True:
           args={"topic":"topic-retrieval","limit":2}
           if cursor is not None:args["cursor"]=cursor
           response=await session.call_tool("list_methods",args)
-          assert not response.isError
-          page=response.structuredContent
+          assert not sdk(response,"isError")
+          page=sdk(response,"structuredContent")
           if revision is None:revision=page["revision"]
           assert page["revision"]==revision
           ids+= [x["id"] for x in page["items"]]
@@ -47,8 +49,8 @@ async def run(out,corpus,db):
           if cursor is None:break
         assert len(ids)==page["total"]
         projected=await session.call_tool("project_evidence",{"method_ids":ids,"revision":revision})
-        assert not projected.isError
-        body=projected.structuredContent
+        assert not sdk(projected,"isError")
+        body=sdk(projected,"structuredContent")
         claims=body["claims"]
         repeat=claims["claim-repeatmem-code"]["text"]
         assert "min(top_k, len(baseline))" in repeat
@@ -56,10 +58,10 @@ async def run(out,corpus,db):
         assert "cache an empty named_entities result, which can be reused" in repeat
         assert "not a deterministic complete list API" in repeat
         stale=await session.call_tool("project_evidence",{"method_ids":[ids[0]],"revision":"0"*64})
-        assert stale.isError and not stale.structuredContent
+        assert sdk(stale,"isError") and not sdk(stale,"structuredContent")
         answer=dict(revision=revision,coverage=page["coverage"],method_ids=ids,paths=[dict(p,url=body["sources"][p["source_id"]]["url"]) for p in body["paths"]],
                     repeatmem=dict(bounded_ranked_retrieval=True,missing_cache_triggers_extraction=True,failed_extraction_empty_can_be_reused=True,deterministic_complete_inventory=False,paper_claim_id="claim-repeatmem-paper",code_claim_id="claim-repeatmem-code"),
-                    limits=dict(all_known_to_corpus_only=True,real_world_complete=False),stale_revision_rejected=bool(stale.isError))
+                    limits=dict(all_known_to_corpus_only=True,real_world_complete=False),stale_revision_rejected=bool(sdk(stale,"isError")))
     (out/"answer.json").write_text(json.dumps(answer,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     events=read_trace(trace)
     av=check_answer(answer,gold);tv=check_trace(events,gold)
