@@ -1,0 +1,4 @@
+Check facts that were extracted from a chat log against the log. Log: events.jsonl. Facts: the file named in your task. For every fact read its source lines and the lines around them, and any later line on the same thing.
+Verdict: ok | minor (harmless inaccuracy) | wrong (a reader would act wrongly: wrong value, wrong person, wrong time so that a current or past state comes out wrong, lost condition, agent or outside statement shown as the user's, something never said) .
+Also list lasting statements of the user that are in no fact at all (only settings, decisions, rules, roles, plans, memberships; not small talk).
+Write JSON Lines to the output file in your task: {"n":line number,"verdict":"","why":""} for minor and wrong only, then {"missing":"event id","what":""}. Final message: counts of ok, minor, wrong, missing, and every wrong one with a short reason.

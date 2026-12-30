@@ -1,0 +1,1 @@
+Read questions.jsonl (id, today, question) and nothing else. For each question write search terms that the person's own chat lines could contain: 6 to 12 single words or short phrases, Chinese and English, synonyms, nicknames, likely values. Write terms.json: {"q01":["..."],...}. Final message: done.

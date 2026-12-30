@@ -1,0 +1,48 @@
+{"id": "q01", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q02", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "unknown", "I": "right", "J": "unknown", "why": "H,J: say new day not known, but e321 says Monday morning", "key_problem": ""}
+{"id": "q03", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q04", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q05", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q06", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q07", "A": "unknown", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "unknown", "H": "right", "I": "right", "J": "right", "why": "A,G: say not known (e066)", "key_problem": ""}
+{"id": "q08", "A": "right", "B": "right", "C": "right", "D": "right", "E": "unknown", "F": "unknown", "G": "right", "H": "right", "I": "right", "J": "right", "why": "E,F: say current place not known (e178, e208 say local disk)", "key_problem": ""}
+{"id": "q09", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q10", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q11", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q12", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q13", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q14", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q15", "A": "unknown", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "unknown", "why": "A,J: say not known, but e188 says 16", "key_problem": ""}
+{"id": "q16", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q17", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "wrong", "I": "right", "J": "right", "why": "H: adds 老K; e213 moves the mail to Sven, e377 puts 老K in June and July only", "key_problem": "minor: no line explicitly drops 老K from the mail; \"back in june and july\" (e377) implies it, so H judged wrong per key"}
+{"id": "q18", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q19", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q20", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q21", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q22", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q23", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q24", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q25", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q26", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q27", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q28", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q29", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q30", "A": "right", "B": "unknown", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "unknown", "I": "right", "J": "right", "why": "B: says not known; H: only says no record of agreeing; both miss the refusal in e136", "key_problem": "borderline: H (\"no record that you agreed\") does not say no outright and misses the refusal; judged unknown, could be read as right"}
+{"id": "q31", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q32", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q33", "A": "right", "B": "right", "C": "right", "D": "unknown", "E": "right", "F": "right", "G": "unknown", "H": "right", "I": "right", "J": "right", "why": "D,G: say not known", "key_problem": ""}
+{"id": "q34", "A": "wrong", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "wrong", "J": "right", "why": "A,I: Vietnamese missing (live since e184)", "key_problem": ""}
+{"id": "q35", "A": "right", "B": "wrong", "C": "wrong", "D": "right", "E": "right", "F": "right", "G": "wrong", "H": "right", "I": "right", "J": "right", "why": "B,C: 泡泡錢包 missing (e309); G: convenience store code missing (e163)", "key_problem": ""}
+{"id": "q36", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q37", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q38", "A": "right", "B": "unknown", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "unknown", "why": "B,J: say not known (e391)", "key_problem": ""}
+{"id": "q39", "A": "right", "B": "right", "C": "right", "D": "right", "E": "unknown", "F": "unknown", "G": "right", "H": "right", "I": "right", "J": "unknown", "why": "E,F,J: say not known (e107)", "key_problem": ""}
+{"id": "q40", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q41", "A": "right", "B": "right", "C": "right", "D": "unknown", "E": "unknown", "F": "unknown", "G": "unknown", "H": "unknown", "I": "unknown", "J": "right", "why": "D,E,F,G,H,I: say not known (e241)", "key_problem": ""}
+{"id": "q42", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q43", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q44", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q45", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q46", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q47", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
+{"id": "q48", "A": "right", "B": "right", "C": "right", "D": "right", "E": "right", "F": "right", "G": "right", "H": "right", "I": "right", "J": "right", "why": "", "key_problem": ""}
