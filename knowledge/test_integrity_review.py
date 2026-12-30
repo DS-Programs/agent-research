@@ -29,7 +29,7 @@ class IntegrityReviewTests(unittest.TestCase):
 
     def test_f01_no_independent_lookup_and_old_format_rejected(self):
         self.assertEqual(FORMAT, "knowledge-sqlite-v3")
-        with sqlite3.connect(self.index) as conn:
+        with closing(sqlite3.connect(self.index)) as conn, conn:
             tables = dict(conn.execute(
                 "SELECT name, sql FROM sqlite_schema WHERE type='table'"))
             self.assertIn("WITHOUT ROWID", tables["records"].upper())
@@ -105,7 +105,7 @@ class IntegrityReviewTests(unittest.TestCase):
     def test_f01_structural_check_detects_divergent_secondary_lookup(self):
         # Artificially re-introduce the old lookup index to ensure the SQLite
         # structural check detects the exact originally reported corruption.
-        with sqlite3.connect(self.index) as conn:
+        with closing(sqlite3.connect(self.index)) as conn, conn:
             conn.execute("CREATE INDEX lookup ON records(kind, topic, id)")
         raw = self.index.read_bytes()
         key = b"methodtopic-retrievalmethod-"
@@ -130,7 +130,7 @@ class IntegrityReviewTests(unittest.TestCase):
         self.assertGreater(checked, 0, "no used SQLite lookup key was tested")
 
     def test_f05_blob_record_changes_raise_typed_rebuild_error(self):
-        with sqlite3.connect(self.index) as conn:
+        with closing(sqlite3.connect(self.index)) as conn, conn:
             conn.execute("UPDATE records SET body=CAST(body AS BLOB) WHERE id='method-repeatmem'")
         with self.assertRaisesRegex(IndexIntegrityError, "run build"):
             KnowledgeDB(self.corpus, self.index)

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from kb import KnowledgeDB, build, validate
 
@@ -119,7 +120,7 @@ class Acceptance(unittest.TestCase):
         with self.assertRaises(ValueError):self.db.list_methods("topic-retrieval",cursor=cursor,status="current")
         with self.assertRaises(ValueError):self.db.list_methods("topic-retrieval",cursor="garbage")
         with self.assertRaises(ValueError):self.db.get_method("method-snapshot-list",revision="0"*64)
-        with sqlite3.connect(self.index) as con:con.execute("DELETE FROM records WHERE id='method-snapshot-list'")
+        with closing(sqlite3.connect(self.index)) as con, con:con.execute("DELETE FROM records WHERE id='method-snapshot-list'")
         with self.assertRaises(ValueError):KnowledgeDB(self.corpus,self.index).list_methods("topic-retrieval")
         build(self.corpus,self.index)
         self.records[0]["description"]+=" Revised test snapshot."

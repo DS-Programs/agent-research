@@ -11,6 +11,7 @@ It proves mechanisms only, never task quality.
 """
 import json, os, re, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
 CTL = sys.argv[1]
 LOCK = threading.Lock()
@@ -227,6 +228,13 @@ class H(BaseHTTPRequestHandler):
         return ev, resp
 
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), H)
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        """HTTPServer also looks up the name of this machine here, which can take half a minute on macOS. Nothing uses that name."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+server = Server(("127.0.0.1", 0), H)
 print(server.server_port, flush=True)
 server.serve_forever()
