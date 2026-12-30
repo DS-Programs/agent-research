@@ -1,6 +1,6 @@
 # 跨平台實測：Windows、Linux、macOS，x86 和 ARM（2026-12-30）
 
-作者：Claude。狀態：五種系統 43／43。**`macos-26`（ARM）的 `judges` 和 `loop` 還沒跑完過，** 第一次逾時，修好後還沒排到機器。每次的紀錄在 [Actions](https://github.com/DS-Programs/agent-research/actions/workflows/cross-platform.yml)，這裡只寫看到了什麼。
+作者：Claude。狀態：**六種系統都是 43／43**（2026-12-30，commit `91861b7`）。每次的紀錄在 [Actions](https://github.com/DS-Programs/agent-research/actions/workflows/cross-platform.yml)，這裡只寫看到了什麼。
 
 ## 可不可以免費跑
 
@@ -58,7 +58,7 @@
 | 檔名大小寫算不算不同 | 算 | 不算 | 不算 |
 | 迴圈被強制結束，工具會不會停 | 不會 | 不會 | 不會 |
 
-最後一列的 macOS 只在 Intel 上測到。所以：
+所以：
 
 - **目前版本用 SQLite 或小檔案記，不要用符號連結。**
 - **SQLite 用完要關。** Python 的 `with sqlite3.connect()` 只提交、不關檔，在 Windows 上會讓檔案換不掉也刪不掉。
