@@ -35,26 +35,39 @@ def judge(counts, must, may="", one_of="", told=0):
     return wrong + ([f"none of {one_of} ran"] if one_of and not any(k in counts for k in one_of) else [])
 
 
-def account(journal, counts):
-    """Compare what the loop wrote down with the ledger: every call must be answered, every receipt must be real, nothing else may have run."""
+def account(journal, effects):
+    """Compare what the loop wrote down with the ledger, one run at a time. effects: the names in the ledger, KEY.RUN
+    Every call has one answer; every receipt names a run of its own that really happened; every other run must belong to a call
+    that was reported as possibly run in part. Such a call stays unknown, it never counts as done."""
     calls, results, wrong = {}, collections.defaultdict(list), []
     for m in journal:
         for c in m["content"] if m["role"] == "assistant" else []:
             if c["type"] == "toolCall":
+                if c["id"] in calls:
+                    wrong.append(f"call id {c['id']} is used twice")
                 calls[c["id"]] = re.search(r"fx\.py\" \"[^\"]*\" (\S+)", c["arguments"]["command"])[1]
         if m["role"] == "toolResult":
             results[m["toolCallId"]].append(m["content"][0]["text"])
+    wrong += [f"a result for {i}, which was never called" for i in results if i not in calls]
+    left, unknown = collections.Counter(effects), collections.Counter()
     for i, key in calls.items():
-        n = counts.get(key, 0)
-        if len(results[i]) != 1:
+        text = results[i][0] if len(results[i]) == 1 else None
+        receipt = re.fullmatch(r"receipt-(\S+)", text.strip()) if text else None
+        if text is None:
             wrong.append(f"{key} has {len(results[i])} results")
-        elif f"receipt-{key}" in results[i][0].split():
-            wrong += [] if n == 1 else [f"{key} has a receipt and ran {n} times"]
-        elif re.match("Interrupted|Cancelled while running", results[i][0]):
-            wrong += [] if n < 2 else [f"{key} ran {n} times"]
+        elif receipt and receipt[1].split(".")[0] == key and left[receipt[1]] > 0:
+            left[receipt[1]] -= 1
+        elif re.match("Interrupted|Cancelled while running", text):
+            unknown[key] += 1
         else:
-            wrong += [f"{key}: {results[i][0][:80]}"] + ([f"{key} ran without a receipt"] if n else [])
-    return wrong + [f"{key} ran but no saved call asked for it" for key in counts if key not in calls.values()]
+            wrong.append(f"{key}: no run of its own behind {text[:80]!r}")
+    for run in left.elements():
+        key = run.split(".")[0]
+        if unknown[key] > 0:
+            unknown[key] -= 1
+        else:
+            wrong.append(f"{key} ran but no call accounts for it")
+    return wrong
 
 
 class World:
@@ -87,9 +100,12 @@ class World:
             p.kill()
             return "timeout", p.communicate()[0][-300:]
 
+    def effects(self):
+        return sorted(os.listdir(self.ledger))
+
     def counts(self):
         out = {}
-        for name in sorted(os.listdir(self.ledger)):
+        for name in self.effects():
             k = name.split(".")[0]
             out[k] = out.get(k, 0) + 1
         return out
@@ -142,7 +158,7 @@ def main(base):
     w = World(base, "vendors", [s for k in "ABC" for s in ({"calls": [k + "1", k + "2"]}, END)])
     outs = [w.run("go" if v == "va" else "next", v)[1] for v in ("va", "vb", "vc")]
     c = w.counts()
-    wrong = judge(c, ["A1", "A2", "B1", "B2", "C1", "C2"]) + account(w.journal(), c)
+    wrong = judge(c, ["A1", "A2", "B1", "B2", "C1", "C2"]) + account(w.journal(), w.effects())
     say("three wire formats in one session", all("ALL-DONE" in o for o in outs) and not wrong and not w.bad(), effects=c, wrong=wrong, invalid_history=w.bad(), **({} if all("ALL-DONE" in o for o in outs) else {"output": outs}))
     w.close()
 
@@ -154,7 +170,7 @@ def main(base):
         code, out = w.run("-")
         time.sleep(0.5)  # a tool that outlived the loop may still finish
         c = w.counts()
-        wrong = judge(c, **expected) + account(w.journal(), c)
+        wrong = judge(c, **expected) + account(w.journal(), w.effects())
         if w.interrupted() != expected.get("told", 0):
             wrong.append(f"the model heard of {w.interrupted()} interrupted calls, not {expected.get('told', 0)}")
         say(f"killed at {name}, {nth}", died and code == 0 and "ALL-DONE" in out and not wrong and not w.bad(), died=died, effects=c, wrong=wrong, invalid_history=w.bad(), **({} if "ALL-DONE" in out else {"output": out}))
@@ -184,7 +200,7 @@ def main(base):
     time.sleep(1)
     c = w.counts()
     planned = {f"S{i}{k}" for i in range(rounds) for k in "abc"}
-    wrong = judge(c, "", may=planned) + account(w.journal(), c)
+    wrong = judge(c, "", may=planned) + account(w.journal(), w.effects())
     # at most one round of calls is lost or interrupted by each kill, so most of the plan must have run
     say("random kills", "ALL-DONE" in out and kills == KILLS and not wrong and len(c) >= 3 * (rounds - kills) and not w.bad(), kills=kills, effects=len(c), wrong=wrong[:5], never_ran=3 * rounds - len(c), invalid_history=w.bad(), start_refused_by_lock=refused, seconds=round(time.time() - t0), **({} if "ALL-DONE" in out else {"output": out[-300:]}))
     w.close()

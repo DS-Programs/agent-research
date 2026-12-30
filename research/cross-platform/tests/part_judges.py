@@ -36,20 +36,35 @@ class Judges(unittest.TestCase):
             self.assertTrue(part_loop.judge({"WRONG": 1}, **expected), point)
 
     def test_journal_against_ledger(self):
-        account, good = part_loop.account, [reply("A", "B"), result("A", "receipt-A\n"), result("B", "Interrupted: may have run in part.")]
-        self.assertEqual(account(good, {"A": 1}), [])
-        self.assertEqual(account(good, {"A": 1, "B": 1}), [])
-        for journal, counts in [
-            (good, {}),                                                   # a receipt for something that never happened
-            (good, {"A": 2}),
-            (good, {"A": 1, "B": 2}),
-            (good, {"A": 1, "WRONG": 1}),
-            (good[:2], {"A": 1}),                                         # a call without an answer
-            (good + [good[1]], {"A": 1}),                                 # two answers
-            ([reply("A"), result("A", "Unknown tool")], {"A": 1}),
-            ([reply("A"), result("A", "receipt-B")], {"A": 1}),
+        account, good = part_loop.account, [reply("A", "B"), result("A", "receipt-A.1\n"), result("B", "Interrupted: may have run in part.")]
+        self.assertEqual(account(good, ["A.1"]), [])
+        self.assertEqual(account(good, ["A.1", "B.1"]), [])
+        for journal, effects in [
+            (good, []),                                                   # a receipt for something that never happened
+            (good, ["A.2"]),                                              # a receipt for another run
+            (good, ["A.1", "A.2"]),
+            (good, ["A.1", "B.1", "B.2"]),
+            (good, ["A.1", "WRONG.1"]),
+            (good[:2], ["A.1"]),                                          # a call without an answer
+            (good + [good[1]], ["A.1"]),                                  # two answers
+            (good + [reply("A")], ["A.1"]),                               # a call id used again
+            ([reply("A"), result("A", "Unknown tool")], ["A.1"]),
+            ([reply("A"), result("A", "receipt-B.1")], ["B.1"]),
+            ([reply("A"), result("A", "receipt-A")], ["A.1"]),            # a receipt that names no run
         ]:
-            self.assertTrue(account(journal, counts), (journal, counts))
+            self.assertTrue(account(journal, effects), (journal, effects))
+
+    def test_one_run_answers_one_call(self):
+        account, first = part_loop.account, reply("A")["content"][0]
+        twice = {"role": "assistant", "content": [first, {**first, "id": "id-second"}]}
+        again = lambda text: {**result("A", text), "toolCallId": "id-second"}
+        self.assertEqual(account([twice, result("A", "receipt-A.1"), again("receipt-A.2")], ["A.1", "A.2"]), [])
+        self.assertTrue(account([twice, result("A", "receipt-A.1"), again("receipt-A.1")], ["A.1"]))
+        self.assertTrue(account([twice, result("A", "receipt-A.1"), again("receipt-A.1")], ["A.1", "A.2"]))
+
+    def test_a_result_without_a_call(self):
+        self.assertTrue(part_loop.account([result("B", "receipt-B.1")], ["B.1"]))
+        self.assertTrue(part_loop.account([result("B", "receipt-B.1")], []))
 
     def world(self, program):
         """A World whose loop is a small Python program."""
