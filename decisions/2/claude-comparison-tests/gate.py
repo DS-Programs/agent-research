@@ -1,4 +1,6 @@
-"""Would our own draft's write gate (value literally in every cited event) or a schema/source check catch bad facts?"""
+"""Would a write gate like our own draft's (value in every cited event) or a schema/source check catch bad facts?
+The value check here ignores spaces and upper case, so it is looser than Ledger._card, which compares character by character.
+"schema+source" only asks whether the cited lines exist and the state is a known word. "wrong" is the verdict of another model."""
 import json,re
 from pathlib import Path
 HERE=Path(__file__).resolve().parent

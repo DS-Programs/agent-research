@@ -1,4 +1,6 @@
-"""What survives "forget this": both prototypes on the same lines, then on the natural chat log."""
+"""What survives "forget this": both prototypes on the same lines, then on the natural chat log.
+The second part counts how many of the lines chosen in advance for the answer key are found. That is not everything a person would want
+forgotten: other lines about the same thing exist, and most of what is listed is not in the key."""
 import importlib.util, json, tempfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,7 +33,7 @@ def viafacts(q, F, n):
             if (f["subject"], f["predicate"]) == (F[i]["subject"], F[i]["predicate"]): out += [s for s in f["sources"] if s not in out]
         if len(out) >= n: break
     return set(out[:n])
-tot = sum(len(s) for _, s in gold); print(len(gold), "topics,", tot, "lines that should go")
+tot = sum(len(s) for _, s in gold); print(len(gold), "topics,", tot, "lines that the answer key names")
 for n in (10, 20, 40):
-    print(n, "listed:", {k: f'{sum(len(s & fn(q)) for q, s in gold)}/{tot}, complete {sum(s <= fn(q) for q, s in gold)}/{len(gold)}' for k, fn in {
+    print(n, "candidates per topic:", {k: f'{sum(len(s & fn(q)) for q, s in gold)}/{tot}, complete {sum(s <= fn(q) for q, s in gold)}/{len(gold)}' for k, fn in {
         "word search": lambda q: raw(q, n), "facts 1": lambda q: viafacts(q, F1, n), "facts 2": lambda q: viafacts(q, F2, n), "facts 3": lambda q: viafacts(q, F3, n), "half and half": lambda q: raw(q, n//2) | viafacts(q, F1, n//2)}.items()})

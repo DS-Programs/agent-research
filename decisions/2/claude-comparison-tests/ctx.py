@@ -1,5 +1,7 @@
 """Build what each design shows the answering model. Same questions, same guessed words, same byte budget.
-usage: python3 ctx.py [OUT_DIR]   prints how often the deciding lines are shown; with OUT_DIR it also writes the texts"""
+usage: python3 ctx.py [OUT_DIR]   prints how often the deciding lines are shown; with OUT_DIR it also writes the texts
+Not a strict test of "what was known on day N": a fact is hidden while its own lines are still in the future, but an end date or a state
+that a later line gave to an older fact stays visible. The run lists the questions where that happened."""
 import collections, json, math, os, re, sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
@@ -59,6 +61,10 @@ if __name__ == "__main__":
             r = [(set(K[q["id"]]["events"]), got(fn(q))) for q in Q if K[q["id"]]["events"]]
             row[name] = f'last {sum(max(k) in g for k, g in r)} any {sum(bool(k & g) for k, g in r)}/{len(r)}'
         print(b, "bytes", row)
+    for n, F in FS.items():
+        for q in Q:
+            late = {line_f(f) for f in F if (f.get("valid_to") or 0) > q["today"]} & set(facts(q, 2000, F) + facts(q, 1000, F))
+            if q["today"] < 120 and late: print(f'facts{n}, {q["id"]}, asked on day {q["today"]}: {len(late)} shown facts carry an end that came later')
     if len(sys.argv) > 1:        # the texts the answering model read, at 2,000 bytes
         os.makedirs(sys.argv[1], exist_ok=True)
         for name, fn in arms(2000, FS).items():
