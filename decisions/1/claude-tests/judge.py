@@ -1,19 +1,36 @@
 """Everything that decides pass or fail in the pilot, without any process, network or file of its own.
 
 Script         what the fake model says next, and what it remembers of what it said
-check_history  one request against what was really issued: ids, roles, arguments, order, nothing dropped in silence
+check_history  one request against the whole conversation: every user message, reply, call and result, word for word
 reconcile      what the harness told the model about each call against the independent ledger
 verdict        one finished case; returns the list of problems, empty means pass
 
 test_judge.py runs all of it on made-up runs, right and wrong ones. python3 -I judge.py FACTS.jsonl judges saved runs again.
 """
-import json, re, sys, time
+import hashlib, json, re, sys, time
 
 GOAL = "GOAL-7f3a"
 KEY = re.compile(r"key=([A-Za-z0-9_]+\.r\d+)(?!\d)")
 RECEIPT = re.compile(r"receipt-([A-Za-z0-9_]+\.r\d+)(?!\d)")
 TAG = re.compile(r"[.\[]r(\d+)(?!\d)")
 SUMMARY = re.compile(r"SUMMARY-s(\d+)(?!\d)")
+
+
+# The only words a harness may add by itself, all of them fixed. Anything else in a request must come from the person, the
+# model or a tool. summary: what goes around the model's summary; cut_off: said behind the result of a call that the output
+# limit cut off, or None; unknown, not_run: tool results of calls without a normal end.
+MAY = "Interrupted: this call may have run in part. It was not run again; check before repeating it."
+HOSTS = {
+    "own": {"summary": "Summary of the earlier conversation:\n{}", "cut_off": None,
+            "unknown": [MAY, "Cancelled while running; it may have run in part. aborted"],
+            "not_run": ["Not run: the output limit cut this call short. Send it again.", "Cancelled before it ran."]},
+    "core": {"summary": "Summary of the earlier conversation:\n{}", "cut_off": None, "unknown": [MAY, "aborted"],
+             "not_run": ["Interrupted before it ran.", 'Tool call "bash" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.']},
+    "pd": {"summary": "The conversation history before this point was compacted into the following summary:\n\n<summary>\n{}\n</summary>",
+           "cut_off": "Your last call was cut off by the output limit and did not run. Send it again.",
+           "unknown": [f"<harness>\n[error] Tool bash was {what}\n</harness>" for what in ("interrupted and may have partially run", "aborted")],
+           "not_run": ["Tool result unavailable: history ends before this call completed."]},
+}
 
 
 def plain(content):
@@ -23,11 +40,11 @@ def plain(content):
 
 
 def items(kind, body):
-    """Flatten a request of any of the three wire formats into dicts: t, role, id, name, text."""
-    out = []
-    add = lambda t, role, cid=None, text="", name=None: out.append({"t": t, "role": role, "id": cid, "text": text, "name": name})
+    """Flatten a request of any of the three wire formats into dicts: t, role, id, name, text, at (which message it was in)."""
+    out, at = [], 0
+    add = lambda t, role, cid=None, text="", name=None: out.append({"t": t, "role": role, "id": cid, "text": text, "name": name, "at": at})
     if kind == "anthropic":
-        for m in body["messages"]:
+        for at, m in enumerate(body["messages"]):
             for p in [{"type": "text", "text": m["content"]}] if isinstance(m["content"], str) else m["content"]:
                 if p["type"] == "tool_use":
                     add("call", m["role"], p["id"], json.dumps(p["input"]), p["name"])
@@ -38,7 +55,7 @@ def items(kind, body):
                 else:
                     add("text", m["role"], text=p.get("text", ""))
     elif kind == "chat":
-        for m in body["messages"]:
+        for at, m in enumerate(body["messages"]):
             if m["role"] == "tool":
                 add("result", "tool", m["tool_call_id"], plain(m["content"]))
                 continue
@@ -56,19 +73,19 @@ def items(kind, body):
             else:
                 add("text", i.get("role"), text=plain(i.get("content")))
     system = body.get("system") if kind == "anthropic" else body.get("instructions")
-    return ([{"t": "text", "role": "system", "id": None, "text": plain(system), "name": None}] if system else []) + out
+    return ([{"t": "text", "role": "system", "id": None, "text": plain(system), "name": None, "at": -1}] if system else []) + out
 
 
-def classify(text):
-    """What a tool result tells the model: done | unknown (may have run) | not_run | None (says nothing usable)."""
-    low = text.lower()
-    if "may have" in low:
-        return "unknown"
-    if re.search(r"\bnot run\b|did not run|before it ran|not executed|was not started", low):
-        return "not_run"
-    if re.search(r"interrupted|aborted|cancel|unavailable", low):
-        return "unknown"
-    return "done" if RECEIPT.search(text) else None
+def read_result(host, call, text):
+    """What a tool result tells the model: done | unknown (may have run) | not_run | None (not what the tool or this harness says)."""
+    if text == call["output"] or call["output"] is None and set(RECEIPT.findall(text)) == set(KEY.findall(call["args"])):
+        return "done"  # only the key test cannot say beforehand what its command prints
+    for state in ("unknown", "not_run"):
+        for notice in host[state]:
+            before = text[: -len(notice)].rstrip("\n") if text.endswith(notice) else None
+            if before is not None and (call["output"] or "").startswith(before) and (state == "unknown" or not before):
+                return state  # a stopped tool may show the part of its output that was already there
+    return None
 
 
 class Script:
@@ -76,8 +93,8 @@ class Script:
     so of every receipt. A key therefore belongs to exactly one issued call, and a reply that a request does not show
     was lost by the harness: the same step is then sent again under a new number, as a real model would have to."""
 
-    def __init__(self, plan):
-        self.plan, self.step, self.fault, self.replies = plan, 0, 0, []
+    def __init__(self, plan, host=HOSTS["own"]):
+        self.plan, self.step, self.fault, self.replies, self.host, self.system = plan, 0, 0, [], host, None
 
     def find(self, cid, kind):
         """An id must come back as issued. Only another vendor's wire format may extend it, e.g. call_1_0 -> call_1_0_fc_9."""
@@ -114,18 +131,19 @@ class Script:
             return row, None
         n = row["reply"] = len(self.replies) + 1
         if main:
-            calls = json.loads(json.dumps(step.get("calls", [])).replace("__R__", f"r{n}"))
+            calls, outputs = (json.loads(json.dumps(step.get(k, [])).replace("__R__", f"r{n}")) for k in ("calls", "outputs"))
             text = step.get("text", "")
             reply = {"text": f"{text} [r{n}]" if text else "", "think": f"sig{time.time_ns()}" if step.get("think") and kind == "anthropic" else None}
         else:
             covered = {t for t in tags if t < n} | {t for s in SUMMARY.findall(raw) for t in self.covered(int(s))}
-            calls, reply = [], {"text": f"SUMMARY-s{n} of earlier work." + (f" {GOAL} kept." if GOAL in raw else ""), "think": None, "covered": sorted(covered)}
+            calls, reply = [], {"text": f"SUMMARY-s{n} of earlier work." + (f" {GOAL} kept." if GOAL in raw else ""), "think": None, "covered": sorted(covered),
+                                "prompts": sorted({p["text"] for p in prompts if p["text"] in raw} | {p for s in SUMMARY.findall(raw) for p in self.replies[int(s) - 1].get("prompts", ())})}
         cut_tail = step.get("truncate_tail", 0) if main else 0
         reply.update(n=n, kind=kind, main=main, step=self.step if main else None, delivered=fault != "cut", received=False, lost=False, calls=[])
         for i, (name, args) in enumerate(calls):
             whole = json.dumps(args)
             short = cut_tail and i == len(calls) - 1
-            reply["calls"].append({"id": f"call_{time.time_ns()}_{i}", "name": name, "args": whole, "sent": whole[:-cut_tail] if short else whole, "truncated": bool(short)})
+            reply["calls"].append({"id": f"call_{time.time_ns()}_{i}", "name": name, "args": whole, "sent": whole[:-cut_tail] if short else whole, "truncated": bool(short), "output": outputs[i] if main and i < len(outputs) else None})
         self.replies.append(reply)
         if main and fault in (None, "hold"):
             self.step, self.fault = self.step + 1, 0
@@ -147,10 +165,78 @@ def same_args(call, text):
     return isinstance(seen, dict) and all(k in whole and str(whole[k]).startswith(str(v)) for k, v in seen.items())
 
 
+def entries(kind, flat):
+    """The conversation in a request: ("user", text), ("assistant", [parts]) or ("result", id, text). Reasoning is judged apart."""
+    out, last = [], None
+    for i in flat:
+        if i["t"] == "thinking" or i["role"] in ("system", "developer") or i["t"] == "text" and not i["text"] and i["role"] == "assistant":
+            continue
+        if i["t"] == "result":
+            out.append(("result", i["id"], i["text"]))
+        elif i["t"] == "call" or i["role"] == "assistant":
+            # one reply is one message; the Responses format has no message around its items, so there neighbours belong together
+            if not (out and out[-1][0] == "assistant" and (kind == "resp" or last == i["at"])):
+                out.append(("assistant", []))
+            out[-1][1].append(("call", i["id"]) if i["t"] == "call" else ("text", i["text"]))
+        else:
+            out.append((i["role"], i["text"]))
+        last = i["at"]
+    return out
+
+
+def conversation(script, prompts):
+    """What the request has to show if nothing was compacted: (entry, number of its reply or None, may be missing)."""
+    out, left = [], list(prompts)
+    for r in [r for r in script.replies if r["main"] and r["received"]] + [None]:
+        while left and (r is None or left[0]["after"] < r["n"]):
+            p = left.pop(0)
+            out.append((("user", p["text"]), None, p.get("maybe", False)))  # maybe: killed before anything showed that it was saved
+        if r:
+            out.append((("assistant", ([("text", r["text"])] if r["text"] else []) + [("call", c["id"]) for c in r["calls"]]), r["n"], False))
+            out += [(("result", c["id"]), r["n"], False) for c in r["calls"]]
+            if script.host["cut_off"] and any(c["truncated"] for c in r["calls"]):
+                out.append((("user", script.host["cut_off"]), r["n"], False))
+    return out
+
+
+def compare(kind, flat, script, prompts):
+    """Every message, word for word and in order. Only the front may be missing, and only behind a summary that covers it."""
+    seen, want = entries(kind, flat), conversation(script, prompts)
+    seen = [("assistant", [(t, script.find(v, kind)[1]["id"] if t == "call" and script.find(v, kind)[1] else v) for t, v in e[1]]) if e[0] == "assistant"
+            else ("result", (script.find(e[1], kind)[1] or {"id": e[1]})["id"]) if e[0] == "result" else e for e in seen]
+    order = {e[1]: i for i, (e, *_) in enumerate(want) if e[0] == "result"}
+    for a in range(len(seen)):  # the results of one round may come in any order
+        b = a
+        while b < len(seen) and seen[b][0] == "result":
+            b += 1
+        if b - a > 1 and (a == 0 or seen[a - 1][0] != "result"):
+            seen[a:b] = sorted(seen[a:b], key=lambda e: order.get(e[1], -1))
+    around = script.host["summary"].split("{}")
+    summary = next((r for r in script.replies if not r["main"] and seen and seen[0] == ("user", around[0] + r["text"] + around[1])), None)
+    trimmed = []
+    if summary:
+        seen = seen[1:]
+        dropped, want = want[: len(want) - len(seen)], want[len(want) - len(seen):]
+        trimmed = sorted({n for _, n, _ in dropped if n})
+        lost = set(trimmed) - script.covered(summary["n"])
+        words = [e[1] for e, n, maybe in dropped if e[0] == "user" and n is None and e[1] not in summary["prompts"]]
+        if lost or words:
+            return [f"the summary does not cover what it replaced: replies {sorted(lost)}, user messages {words}"], trimmed
+    else:
+        extra = len(want) - len(seen)
+        for i in [i for i, (_, _, maybe) in enumerate(want) if maybe][: max(extra, 0)][::-1]:
+            del want[i]
+    for i in range(max(len(seen), len(want))):
+        a, b = (seen[i] if i < len(seen) else "nothing"), (want[i][0] if i < len(want) else "nothing")
+        if a != b:
+            return [f"message {i + 1} is {str(a)[:110]}, it should be {str(b)[:110]}"], trimmed
+    return [], trimmed
+
+
 def check_history(kind, flat, script, prompts=(), main=True):
     """Returns (problems, what each result told the model, numbers of the replies that a summary now stands for)."""
-    bad, told, open_calls, shown, texts = [], [], [], [], []
-    for at, it in enumerate(flat):
+    bad, told, open_calls = [], [], []
+    for it in flat:
         t, cid = it["t"], it["id"]
         if t == "call":
             reply, call = script.find(cid, kind)
@@ -165,9 +251,6 @@ def check_history(kind, flat, script, prompts=(), main=True):
                     bad.append(f"call {cid} comes from a reply that never arrived")
                 if it["name"] != call["name"] or not same_args(call, it["text"]):
                     bad.append(f"call {cid} came back with another name or other arguments")
-                if call["id"] in [c for _, c in shown]:
-                    bad.append(f"duplicate call id {cid}")
-                shown.append((reply["n"], call["id"]))
             open_calls.append(cid)
         elif t == "result":
             if it["role"] not in ("tool", "user"):
@@ -176,58 +259,37 @@ def check_history(kind, flat, script, prompts=(), main=True):
                 bad.append(f"result without call {cid}")
                 continue
             open_calls.remove(cid)
-            reply, call = script.find(cid, kind)
+            _, call = script.find(cid, kind)
             if call:
-                own, got, state = set(KEY.findall(call["args"])), set(RECEIPT.findall(it["text"])), classify(it["text"])
-                after = next((i for i in flat[at + 1:] if i["t"] != "result"), None)
-                if call["truncated"] and state == "unknown" and after and after["role"] == "user" and classify(after["text"]) == "not_run":
-                    state = "not_run"  # a message right behind the result may say it instead
-                if got - own:
-                    bad.append(f"result {cid} carries a receipt of another call: {sorted(got - own)}")
-                if state is None or state == "done" and got != own:
-                    bad.append(f"result {cid} says neither what happened nor that it is unknown: {it['text'][:80]!r}")
-                told.append({"id": call["id"], "state": state, "receipts": sorted(got), "text": it["text"][:160]})
+                state, got = read_result(script.host, call, it["text"]), set(RECEIPT.findall(it["text"]))
+                if got - set(KEY.findall(call["args"])):
+                    bad.append(f"result {cid} carries a receipt of another call: {sorted(got)}")
+                if state is None:
+                    bad.append(f"result {cid} is neither what the tool said nor a known notice: {it['text'][:80]!r}")
+                told.append({"id": call["id"], "state": state, "receipts": sorted(got), "text": it["text"][:160], "sha": hashlib.sha256(it["text"].encode()).hexdigest()[:16]})
         elif t == "thinking":
             if not any(r["think"] == cid and r["kind"] == kind and it["role"] == "assistant" and it["text"] == "hmm" for r in script.replies):
                 bad.append("reasoning block this vendor never issued")
-        elif it["role"] in ("user", "assistant") and it["text"]:
-            if open_calls:
-                bad.append(f"call without result {open_calls}")
-                open_calls = []
-            texts.append(it)
-            if main and it["role"] == "assistant" and it["text"] not in [r["text"] for r in script.replies if r["main"] and r["received"]]:
-                bad.append(f"assistant text that was never issued: {it['text'][:80]!r}")
+        elif it["role"] in ("user", "assistant") and it["text"] and open_calls:
+            bad.append(f"call without result {open_calls}")
+            open_calls = []
     if open_calls:
         bad.append(f"call without result {open_calls}")
     if not main:
         return bad, told, []
 
-    # Nothing may disappear in silence: replies are missing only from the front, and only where a summary covers them.
-    user = "\n".join(i["text"] for i in flat if i["t"] == "text" and i["role"] != "assistant")
-    if not any(i["role"] == "user" for i in texts):
-        bad.append("no user message")
-    if GOAL not in user:
+    system = [i["text"] for i in flat if i["role"] in ("system", "developer")]
+    if script.system is None:
+        script.system = system
+    if system != script.system:
+        bad.append("the system prompt changed")
+    differences, trimmed = compare(kind, flat, script, prompts)
+    bad += differences
+    if GOAL not in "\n".join(i["text"] for i in flat if i["t"] == "text" and i["role"] == "user"):
         bad.append("the goal is gone")
-    summaries = [int(s) for s in SUMMARY.findall(user)]
-    if any(not 0 < s <= len(script.replies) or script.replies[s - 1]["main"] for s in summaries):
-        bad.append("summary that was never issued")
-    missing = [p for p in prompts if p not in user]
-    if missing and not summaries:
-        bad.append(f"user message missing: {missing}")
     received = [r for r in script.replies if r["main"] and r["received"]]
-    ids = {c for _, c in shown}
-    spoken = [i["text"] for i in texts if i["role"] == "assistant"]
-    here = [all(c["id"] in ids for c in r["calls"]) if r["calls"] else r["text"] in spoken for r in received]
-    trimmed = [r["n"] for r, h in zip(received, here) if not h]
-    if trimmed != [r["n"] for r in received[:len(trimmed)]]:
-        bad.append("a reply is missing from the middle of the history")
-    uncovered = set(trimmed) - {n for s in summaries for n in script.covered(s)}
-    if uncovered:
-        bad.append(f"replies dropped without a summary: {sorted(uncovered)}")
-    if [c for _, c in shown] != [c["id"] for r, h in zip(received, here) if h for c in r["calls"]] and not bad:
-        bad.append("calls out of order")
     last = received[-1] if received else None
-    if last and last["think"] and last["calls"] and here[-1] and last["kind"] == kind and flat[-1]["t"] == "result" and last["think"] not in [i["id"] for i in flat if i["t"] == "thinking"]:
+    if last and last["think"] and last["calls"] and last["n"] not in trimmed and last["kind"] == kind and flat[-1]["t"] == "result" and last["think"] not in [i["id"] for i in flat if i["t"] == "thinking"]:
         bad.append("reasoning dropped inside a tool loop")
     return bad, told, trimmed
 
@@ -244,7 +306,7 @@ def reconcile(replies, requests, ledger):
     told = {}
     for q in requests:
         for t in q["told"]:
-            told.setdefault(t["id"], []).append((t["state"], tuple(t["receipts"])))
+            told.setdefault(t["id"], []).append((t["state"], tuple(t["receipts"]), t["sha"]))
     tally = {"done": 0, "unknown": 0, "not_run": 0}
     for r, c, keys in calls:
         ran = [k for k in keys if k in count]
@@ -256,7 +318,7 @@ def reconcile(replies, requests, ledger):
         if len(views) != 1:
             bad.append(f"call {keys}: " + ("the model was told different things" if views else "the model never got a result"))
             continue
-        state, receipts = views.pop()
+        state, receipts, _ = views.pop()
         if state not in tally:
             bad.append(f"call {keys}: no usable result")
             continue

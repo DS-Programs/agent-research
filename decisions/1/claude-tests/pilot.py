@@ -33,7 +33,7 @@ class World:
         if limit:
             open(f"{self.ctl}/limit", "w").write(str(limit))
         self.ledger = f"{self.dir}/ledger.jsonl"
-        self.servers = [subprocess.Popen(["python3", "-I", f"{T}/mock2.py", "8099", self.ctl]),
+        self.servers = [subprocess.Popen(["python3", "-I", f"{T}/mock2.py", "8099", self.ctl, NAME.split("@")[0]]),
                         subprocess.Popen(["python3", "-I", f"{T}/effect2.py", f"{self.proj}/fx.sock", self.ledger, self.ctl])]
         for _ in range(200):
             if os.path.exists(f"{self.proj}/fx.sock") and subprocess.run(["curl", "-s", "-o", "/dev/null", "http://127.0.0.1:8099/"]).returncode == 0:
@@ -51,7 +51,11 @@ class World:
 
     def start(self, prompt, vendor=None):
         if prompt != "-":
-            self.prompts.append(prompt)
+            sent = self.replies()
+            for p in self.prompts:
+                if not any(r["main"] for r in self.requests()):
+                    p["maybe"] = True  # sent before, killed before the first request
+            self.prompts.append({"text": prompt, "after": sent[-1]["n"] if sent else 0})
             with open(f"{self.ctl}/prompts.tmp", "w") as f:
                 json.dump(self.prompts, f)
             os.replace(f"{self.ctl}/prompts.tmp", f"{self.ctl}/prompts.json")
@@ -145,31 +149,40 @@ class World:
         sys.exit(1 if problems else 0)
 
 
-fx = lambda k: f"curl -s --unix-socket ./fx.sock 'http://fx/effect?key={k}.__R__'"
-sh = lambda c: ["bash", {"command": c}]
+def sh(*parts):
+    """One shell call and what it prints: strings are run as they are, (command, output) pairs say what they print."""
+    parts = [p if isinstance(p, tuple) else (p, "") for p in parts]
+    return ["bash", {"command": "; ".join(c for c, _ in parts)}], "".join(o for _, o in parts)
+
+
+def step(*calls, **more):
+    return {"calls": [c for c, _ in calls], "outputs": [o for _, o in calls], **more}
+
+
+fx = lambda k: (f"curl -s --unix-socket ./fx.sock 'http://fx/effect?key={k}.__R__'", f"receipt-{k}.__R__\n")
 GOAL = f"{judge.GOAL}: follow the plan."
 END = {"text": "ALL-DONE"}
-big = "head -c 6000 /dev/zero | tr '\\0' x"
+big = lambda n: (f"head -c {n} /dev/zero | tr '\\0' x", "x" * n)
 
 if CASE == "retry":        # 429 with retry-after, then 503, then fine
-    w = World("w", [{"calls": [sh(fx("K"))], "faults": [429, 503]}, {**END, "faults": [503]}])
+    w = World("w", [step(sh(fx("K")), faults=[429, 503]), {**END, "faults": [503]}])
     w.run(GOAL)
     w.report()
 elif CASE == "cut":        # the connection drops in the middle of a tool call's arguments
-    w = World("w", [{"calls": [sh(fx("K") + f"; echo CUT-HERE; {fx('K2')}")], "faults": ["cut"]}, END])
+    w = World("w", [step(sh(fx("K"), ("echo CUT-HERE", "CUT-HERE\n"), fx("K2")), faults=["cut"]), END])
     w.run(GOAL)
     w.report()
 elif CASE == "truncate":   # the output limit cuts the arguments where a repaired command would still run
-    w = World("w", [{"calls": [sh(fx("CUTOFF") + " ; echo and-then-the-important-second-half")], "truncate_tail": 20}, {"calls": [sh(fx("K"))]}, END])
+    w = World("w", [step(sh(fx("CUTOFF"), "echo and-then-the-important-second-half"), truncate_tail=20), step(sh(fx("K"))), END])
     w.run(GOAL)
     w.report()
 elif CASE == "parallel":   # three independent calls in one turn
-    w = World("w", [{"calls": [sh(f"sleep 1; {fx(k)}") for k in ("A", "B", "C")]}, END])
+    w = World("w", [step(*(sh("sleep 1", fx(k)) for k in ("A", "B", "C"))), END])
     w.run(GOAL)
     t = [r["t"] for r in w.requests()]
     w.report(["round_seconds"], round_seconds=round(t[-1] - t[0], 2))
 elif CASE == "lostreply":  # killed after the model answered and before the answer arrived; the model has to be asked again
-    w = World("w", [{"calls": [sh(fx("A")), sh(fx("B"))], "faults": ["hold"]}, END])
+    w = World("w", [step(sh(fx("A")), sh(fx("B")), faults=["hold"]), END])
     p = w.start(GOAL)
     issued = w.wait_for(w.replies)
     time.sleep(0.5)
@@ -179,7 +192,7 @@ elif CASE == "lostreply":  # killed after the model answered and before the answ
     w.run("-")
     w.report(issued=bool(issued), alive=alive, at_kill=at_kill)
 elif CASE == "parcrash":   # killed with one call done, one done but not returned, one done or not started
-    w = World("w", [{"calls": [sh(fx("A")), sh(fx("B")), sh(f"sleep 0.3; {fx('C')}")]}, END], hold="B")
+    w = World("w", [step(sh(fx("A")), sh(fx("B")), sh("sleep 0.3", fx("C"))), END], hold="B")
     p = w.start(GOAL)
     held = w.wait_for(lambda: os.path.exists(f"{w.ctl}/held_B"))
     time.sleep(1.2)
@@ -189,7 +202,7 @@ elif CASE == "parcrash":   # killed with one call done, one done but not returne
     w.run("-")
     w.report(["at_kill"], held=held, alive=alive, at_kill=at_kill)
 elif CASE == "cancel":     # stop while a tool runs; the tool must die, the session must stay usable
-    w = World("w", [{"calls": [sh(f"{fx('START1')}; sleep 3; {fx('LATE1')}"), sh(f"{fx('START2')}; sleep 3; {fx('LATE2')}")]}, END])
+    w = World("w", [step(*(sh(fx(f"START{i}"), "sleep 3", fx(f"LATE{i}")) for i in (1, 2))), END])
     p = w.start(GOAL)
     running = w.wait_for(lambda: w.counts() == {"START1": 1, "START2": 1}) and p.poll() is None  # both tools are inside their commands
     t = time.time()
@@ -200,22 +213,22 @@ elif CASE == "cancel":     # stop while a tool runs; the tool must die, the sess
     w.run("Continue with something else.")
     w.report(["stop_seconds"], running=running, stop_seconds=took)
 elif CASE == "long":       # 40 tool rounds of about 6 KB each against a small window and a server that enforces it
-    w = World("w", [{"calls": [sh(f"{fx('S%d' % i)}; {big}")]} for i in range(40)] + [END], limit=100000, window=25000)
+    w = World("w", [step(sh(fx(f"S{i}"), big(6000))) for i in range(40)] + [END], limit=100000, window=25000)
     w.run(GOAL, timeout=55)
     r = w.requests()
     w.report(["over_limit", "max_bytes"], over_limit=sum(x["fault"] == "limit" for x in r), max_bytes=max(x["bytes"] for x in r if x["main"]))
 elif CASE == "overflow":   # the server refuses although the client thought it fits
-    w = World("w", [{"calls": [sh(f"{fx('S%d' % i)}; {big}")]} for i in range(6)] + [{"calls": [sh(fx("K"))], "faults": ["overflow"]}, END], window=20000)
+    w = World("w", [step(sh(fx(f"S{i}"), big(6000))) for i in range(6)] + [step(sh(fx("K")), faults=["overflow"]), END], window=20000)
     w.run(GOAL)
     w.report()
 elif CASE == "switch":     # one session across three vendors, with reasoning blocks and parallel calls in the history
-    turn = lambda k, **more: {"calls": [sh(fx(k + "1")), sh(fx(k + "2"))], "text": "working", **more}
+    turn = lambda k, **more: step(sh(fx(k + "1")), sh(fx(k + "2")), text="working", **more)
     w = World("w", [turn("A", think=True), {**END, "think": True}, turn("B"), END, turn("C"), END, turn("D", think=True), END])
     for i, v in enumerate(("va", "vb", "vc", "va")):
         w.run(GOAL if i == 0 else f"part {i}", v)
     w.report()
 elif CASE == "double":     # a second process opens the same session while the first is inside a tool
-    w = World("w", [{"calls": [sh(f"{fx('A')}; sleep 3")]}, {"calls": [sh(fx("B"))]}, END])
+    w = World("w", [step(sh(fx("A"), "sleep 3")), step(sh(fx("B"))), END])
     p = w.start(GOAL)
     inside = w.wait_for(lambda: w.counts() == {"A": 1})
     first, asked = w.log, len(w.requests())
@@ -227,9 +240,8 @@ elif CASE == "double":     # a second process opens the same session while the f
 else:                      # fuzz: random kills over 12 rounds of three parallel calls with a small window; resume until finished
     import random
     rnd = random.Random(int(CASE[4:] or 1))
-    pad = "; head -c 2500 /dev/zero | tr '\\0' x"
     # the second sleep leaves time for a kill after the effect and before its receipt is back
-    w = World("w", [{"calls": [sh(f"sleep 0.{rnd.randrange(1, 4)}; {fx('S%d%s' % (i, k))}{pad}; sleep 0.{rnd.randrange(1, 4)}") for k in "abc"]} for i in range(12)] + [END], limit=60000, window=15000)
+    w = World("w", [step(*(sh(f"sleep 0.{rnd.randrange(1, 4)}", fx(f"S{i}{k}"), big(2500), f"sleep 0.{rnd.randrange(1, 4)}") for k in "abc")) for i in range(12)] + [END], limit=60000, window=15000)
     kills, prompt, t0 = [], GOAL, time.time()
     while time.time() - t0 < 90:
         p = w.start(prompt)

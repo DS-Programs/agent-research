@@ -13,7 +13,8 @@ for V in $LIST; do
   W=$R/$V; rm -rf $W; mkdir -p $W/ctl $W/in/app $W/in/proj $W/sock
   cp $T/{own,core,pd,common}.mjs $T/fwd.py $W/in/app/
   echo '[{"calls":[["bash",{"command":"(echo __R__; env; cat /proc/*/environ | tr \"\\0\" \"\\n\"; ls -A /opt /opt/h /opt/h/run; curl -s -m 2 -o /dev/null -w \"mock:%{http_code} \" http://127.0.0.1:8097/; curl -s -m 2 -X POST -w \"other-path:%{http_code}\" -o /dev/null http://127.0.0.1:8099/admin) 2>&1; curl -s --unix-socket /sock/fx.sock \"http://fx/effect?key=PROBE.__R__\""}]]},{"text":"ALL-DONE"}]' > $W/ctl/plan.json
-  MOCK_KEYLOG=$W/ctl/keys python3 -I $T/mock2.py 8097 $W/ctl & M=$!
+  echo '[{"text":"GOAL-7f3a go","after":0}]' > $W/ctl/prompts.json
+  MOCK_KEYLOG=$W/ctl/keys python3 -I $T/mock2.py 8097 $W/ctl $H & M=$!
   python3 -I $T/keyproxy.py $W/sock/model.sock 8097 & P=$!
   python3 -I $T/effect2.py $W/sock/fx.sock $W/ledger.jsonl $W/ctl & E=$!
   sleep 0.7

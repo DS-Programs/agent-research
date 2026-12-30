@@ -1,25 +1,27 @@
-"""Plan-driven fake LLM with fault injection and strict history checks. usage: mock2.py PORT CTL_DIR
+"""Plan-driven fake LLM with fault injection and strict history checks. usage: mock2.py PORT CTL_DIR HARNESS
 
 CTL/plan.json: list of steps. One step is consumed by each main request answered successfully:
   {"text": "..."} or {"calls": [[name, args], ...]}, plus optional
+  "outputs": what each command prints when it runs to its end; the history has to show exactly that
   "faults": list consumed first, one per request: 429 | 503 | cut | overflow | hold (the reply is sent three seconds late)
   "truncate_tail": N   stop because of the output limit N characters before the end of the last call's arguments
-__R__ in the arguments becomes the number of the reply, so every effect key belongs to one issued call.
+__R__ in the arguments and outputs becomes the number of the reply, so every effect key belongs to one issued call.
 A reply that the next request does not show was lost by the harness; its step is then sent again (see judge.Script).
 Requests that offer no tools are treated as summary requests and never consume a step.
 CTL/limit (optional): reject a main request whose JSON body is longer than this, as a real context limit does.
-CTL/prompts.json (optional): user messages that the history has to show.
+CTL/prompts.json: the user messages, each with "after": the number of the newest reply when it was sent. The history has to show
+them, all replies and all results, word for word and in order. HARNESS picks the fixed words it may add itself (judge.HOSTS).
 Every request is logged to CTL/requests.jsonl with the problems found in its history, every reply to CTL/replies.json.
 It proves mechanisms only, never task quality.
 """
 import json, os, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it out
-from judge import Script, items
+from judge import HOSTS, Script, items
 
 CTL = sys.argv[2]
 LOCK = threading.Lock()
-SCRIPT = Script([])
+SCRIPT = Script([], HOSTS[sys.argv[3]])
 
 
 def load(name, default):
