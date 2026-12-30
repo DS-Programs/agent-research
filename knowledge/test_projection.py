@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from kb import KnowledgeDB, build
@@ -91,7 +92,7 @@ class ProjectionTests(unittest.TestCase):
             with self.assertRaises(ValueError): self.db.project_evidence(bad,PIN)
         with self.assertRaises(ValueError): self.db.project_evidence(METHODS,"0"*64)
         with self.assertRaises(KeyError): self.db.project_evidence([*METHODS,"not-present"],PIN)
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             conn.execute("DELETE FROM records WHERE id=?",("evidence-repeatmem-paper",))
         with self.assertRaisesRegex(ValueError,"index records"):
             self.db.project_evidence(METHODS,PIN)

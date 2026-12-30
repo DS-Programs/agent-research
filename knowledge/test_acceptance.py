@@ -42,7 +42,8 @@ class AcceptanceScoreTest(unittest.TestCase):
         corpus=HERE.parent/"fixtures/corpus-2026-12-25.jsonl"
         self.assertEqual(hashlib.sha256(corpus.read_bytes()).hexdigest(),self.gold["revision"])
         with tempfile.TemporaryDirectory() as d:
-            db=Path(d)/"idx.sqlite";dest=Path(d)/"never-created"
+            folder=Path(d).resolve()  # the launcher prints resolved paths; macOS and Windows hand out temporary folders under another name
+            db=folder/"idx.sqlite";dest=folder/"never-created"
             self.assertEqual(build(corpus,db)["revision"],self.gold["revision"])
             for arm,prompt in (("guided","task.md"),("unguided","task-unguided.md")):
                 with self.subTest(arm=arm):

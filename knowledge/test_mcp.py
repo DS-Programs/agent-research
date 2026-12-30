@@ -1,6 +1,7 @@
 """Wire tests and real-core MCP error/category regression tests."""
 import json
 import os
+from contextlib import closing
 from pathlib import Path
 import subprocess
 import sqlite3
@@ -164,7 +165,7 @@ class RealCoreErrorTest(unittest.TestCase):
         self.assert_tool_error(self.call("info"), "restore a readable corpus")
 
     def test_real_corruption(self):
-        with sqlite3.connect(self.index) as conn:
+        with closing(sqlite3.connect(self.index)) as conn, conn:
             conn.execute("UPDATE records SET body=CAST(body AS BLOB) WHERE id='method-repeatmem'")
         self.assert_tool_error(self.call("info"), "rebuild with kb.py build")
 

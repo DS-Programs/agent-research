@@ -7,6 +7,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from kb import KnowledgeDB, build
 from test_projection import sdk
@@ -133,7 +134,7 @@ class GrowthAcceptance(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"projection output cap"):
                 db.project_evidence(["method-repeatmem"],revision)
             self.assertEqual(db.get_claim("claim-repeatmem-code",revision)["text"],raw["claim-repeatmem-code"]["text"])
-            with sqlite3.connect(index) as conn:
+            with closing(sqlite3.connect(index)) as conn, conn:
                 row=conn.execute("SELECT body FROM records WHERE id=?",("evidence-repeatmem-paper",)).fetchone()[0]
                 item=json.loads(row);item["source_id"]="source-repeatmem-code"
                 conn.execute("UPDATE records SET body=? WHERE id=?",(json.dumps(item),"evidence-repeatmem-paper"))
