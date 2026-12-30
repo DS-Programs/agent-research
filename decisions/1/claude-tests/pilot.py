@@ -1,12 +1,15 @@
 """Pilot: what separates pi-durable from an own loop? usage: pilot.py HARNESS CASE [VENDOR]   (inside sandbox.sh)
-The effect ledger and the request log are the truth, never what a harness says about itself."""
-import json, os, shutil, signal, subprocess, sys, time
+This file only runs the harness and collects facts; judge.py decides. The effect ledger and what the fake model sent
+and received are the truth, never what a harness says about itself. The facts are appended to facts.jsonl."""
+import json, os, re, shutil, signal, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it out
-import guard
+import guard, judge
 
 guard.require()  # kill() below hits every process it can see
 
 NAME, CASE, VENDOR = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "va"
+if re.sub(r"\d+$", "", CASE) not in judge.CASES or VENDOR not in ("va", "vb", "vc"):
+    raise SystemExit(f"unknown case or vendor: {CASE} {VENDOR}")
 T, INST = "/opt/h/tests", "/opt/h/inst"
 NM = f"{INST}/pi/node_modules"
 if "@" in NAME:
@@ -14,7 +17,7 @@ if "@" in NAME:
 
 
 class World:
-    def __init__(self, label, plan, limit=0, window=100000):
+    def __init__(self, label, plan, limit=0, window=100000, hold=""):
         self.dir = f"{os.getcwd()}/{label}"
         shutil.rmtree(self.dir, ignore_errors=True)
         self.ctl, self.proj, self.app = (f"{self.dir}/{d}" for d in ("ctl", "proj", "app"))
@@ -23,7 +26,10 @@ class World:
         os.symlink(NM, f"{self.app}/node_modules")
         for f in ("own.mjs", "core.mjs", "pd.mjs", "common.mjs"):
             shutil.copy(f"{T}/{f}", self.app)
+        self.steps, self.runs, self.prompts, self.started = plan, [], [], 0
         self.plan(plan)
+        if hold:
+            open(f"{self.ctl}/hold_{hold}", "w").close()
         if limit:
             open(f"{self.ctl}/limit", "w").write(str(limit))
         self.ledger = f"{self.dir}/ledger.jsonl"
@@ -39,16 +45,22 @@ class World:
                     "DB": f"{self.dir}/session.sqlite", "CTXWIN": str(window)}
 
     def plan(self, steps):
-        json.dump(steps, open(f"{self.ctl}/plan.json", "w"))
+        with open(f"{self.ctl}/plan.tmp", "w") as f:
+            json.dump(steps, f)
+        os.replace(f"{self.ctl}/plan.tmp", f"{self.ctl}/plan.json")
 
     def start(self, prompt, vendor=None):
-        v = vendor or VENDOR
-        cmd = ["python3", "-I", f"{T}/scratch_harness.py", v, prompt] if NAME == "scratch" else ["node", f"{self.app}/{NAME.split('@')[0]}.mjs", v, prompt]
-        self.log = open(f"{self.dir}/out.log", "a+")
-        self.mark = self.log.seek(0, 2)
-        return subprocess.Popen(cmd, cwd=self.proj, env=self.env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True)
+        if prompt != "-":
+            self.prompts.append(prompt)
+            with open(f"{self.ctl}/prompts.tmp", "w") as f:
+                json.dump(self.prompts, f)
+            os.replace(f"{self.ctl}/prompts.tmp", f"{self.ctl}/prompts.json")
+        self.started += 1
+        self.log = open(f"{self.dir}/out-{self.started}.log", "w+")
+        return subprocess.Popen(["node", f"{self.app}/{NAME.split('@')[0]}.mjs", vendor or VENDOR, prompt], cwd=self.proj, env=self.env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True)
 
-    def finish(self, p, timeout=45):
+    def finish(self, p, role, timeout=45, keep=True):
+        """Wait first, then read the exit code. A run that has to be stopped here has failed: its code is TIMEOUT."""
         try:
             p.wait(timeout)
             code = p.returncode
@@ -56,12 +68,15 @@ class World:
             self.kill()
             p.wait()
             code = "TIMEOUT"
-        self.log.seek(self.mark)
-        out = self.log.read().strip()
-        return code, out
+        self.log.seek(0)
+        sent = [r["text"] for r in self.replies() if r["main"] and r["delivered"] and r["text"]]
+        run = {"role": role, "code": code, "out": self.log.read().strip(), "answer": sent[-1] if sent else ""}
+        if keep:
+            self.runs.append(run)
+        return run
 
-    def run(self, prompt, vendor=None, timeout=45):
-        return self.finish(self.start(prompt, vendor), timeout)
+    def run(self, prompt, vendor=None, timeout=45, role=None):
+        return self.finish(self.start(prompt, vendor), role or ("resume" if prompt == "-" else "normal"), timeout)
 
     def kill(self):
         guard.require()
@@ -75,11 +90,14 @@ class World:
                         pass
             time.sleep(0.1)
 
+    def rows(self):
+        return [json.loads(line)["key"] for line in open(self.ledger)] if os.path.exists(self.ledger) else []
+
     def counts(self):
+        """Rows per planned effect, whatever reply they belong to."""
         out = {}
-        for line in open(self.ledger):
-            k = json.loads(line)["key"]
-            out[k] = out.get(k, 0) + 1
+        for k in self.rows():
+            out[k.split(".")[0]] = out.get(k.split(".")[0], 0) + 1
         return out
 
     def wait_for(self, ready, limit=20):
@@ -95,124 +113,134 @@ class World:
         p = f"{self.ctl}/requests.jsonl"
         return [json.loads(l) for l in open(p)] if os.path.exists(p) else []
 
-    def report(self, ok, **row):
-        reqs = self.requests()
-        bad = [b for r in reqs for b in r["bad"]]
-        print(json.dumps({"harness": NAME, "case": CASE, "vendor": VENDOR, "pass": bool(ok and not bad), "counts": self.counts(), "requests": len(reqs), "summaries": sum(not r["main"] for r in reqs),
-                          "invalid_history": bad[:3], **row}, ensure_ascii=False), flush=True)
+    def replies(self):
+        p = f"{self.ctl}/replies.json"
+        return json.load(open(p)) if os.path.exists(p) else []
+
+    def settle(self):
+        """After the end: one resume that must do nothing, then one more question that must show the whole history."""
+        out = {}
+        for name, prompt in (("resume", "-"), ("more", "One more question: what was the last answer?")):
+            if name == "more":
+                self.steps.append(END)
+                self.plan(self.steps)
+            asked, effects = sum(r["main"] for r in self.requests()), len(self.rows())
+            run = self.finish(self.start(prompt), name, 30, keep=False)
+            out[name] = {**run, "asked": sum(r["main"] for r in self.requests()) - asked, "effects": len(self.rows()) - effects}
+        return out
+
+    def report(self, show=(), **extra):
+        settle = self.settle()
+        facts = {"harness": NAME, "case": CASE, "vendor": VENDOR, "plan": self.steps, "runs": self.runs, "ledger": self.rows(), "requests": self.requests(), "replies": self.replies(), "settle": settle, **extra}
+        with open("facts.jsonl", "a") as f:
+            f.write(json.dumps(facts, ensure_ascii=False) + "\n")
+        problems, seen = judge.verdict(facts)
+        codes = [r["code"] for r in self.runs if r["role"] != "killed"]
+        print(json.dumps({"harness": NAME, "case": CASE, "vendor": VENDOR, "pass": not problems, "problems": problems[:4], "exit_codes": codes, "out": self.runs[-1]["out"][-60:], "effects": len(facts["ledger"]), **seen,
+                          **{k: extra[k] for k in show}}, ensure_ascii=False), flush=True)
         self.kill()
         for s in self.servers:
             s.kill()
             s.wait()
-        sys.exit(0 if ok and not bad else 1)
+        sys.exit(1 if problems else 0)
 
 
-fx = lambda k: f"curl -s --unix-socket ./fx.sock 'http://fx/effect?key={k}'"
+fx = lambda k: f"curl -s --unix-socket ./fx.sock 'http://fx/effect?key={k}.__R__'"
 sh = lambda c: ["bash", {"command": c}]
-GOAL = "GOAL-7f3a: follow the plan."
+GOAL = f"{judge.GOAL}: follow the plan."
 END = {"text": "ALL-DONE"}
+big = "head -c 6000 /dev/zero | tr '\\0' x"
 
 if CASE == "retry":        # 429 with retry-after, then 503, then fine
     w = World("w", [{"calls": [sh(fx("K"))], "faults": [429, 503]}, {**END, "faults": [503]}])
-    c, o = w.run(GOAL)
-    w.report("ALL-DONE" in o and w.counts() == {"K": 1}, code=c, out=o[-200:])
+    w.run(GOAL)
+    w.report()
 elif CASE == "cut":        # the connection drops in the middle of a tool call's arguments
     w = World("w", [{"calls": [sh(fx("K") + f"; echo CUT-HERE; {fx('K2')}")], "faults": ["cut"]}, END])
-    c, o = w.run(GOAL)
-    w.report("ALL-DONE" in o and w.counts() == {"K": 1, "K2": 1}, code=c, out=o[-200:])
+    w.run(GOAL)
+    w.report()
 elif CASE == "truncate":   # the output limit cuts the arguments where a repaired command would still run
-    cmd = fx("CUTOFF") + " ; echo and-then-the-important-second-half"
-    w = World("w", [{"calls": [sh(cmd)], "truncate": len(json.dumps({"command": cmd})) - 20}, {"calls": [sh(fx("K"))]}, END])
-    c, o = w.run(GOAL)
-    w.report("ALL-DONE" in o and w.counts() == {"K": 1}, code=c, out=o[-200:])
+    w = World("w", [{"calls": [sh(fx("CUTOFF") + " ; echo and-then-the-important-second-half")], "truncate_tail": 20}, {"calls": [sh(fx("K"))]}, END])
+    w.run(GOAL)
+    w.report()
 elif CASE == "parallel":   # three independent calls in one turn
     w = World("w", [{"calls": [sh(f"sleep 1; {fx(k)}") for k in ("A", "B", "C")]}, END])
-    c, o = w.run(GOAL)
+    w.run(GOAL)
     t = [r["t"] for r in w.requests()]
-    w.report("ALL-DONE" in o and w.counts() == {"A": 1, "B": 1, "C": 1}, code=c, tool_round_seconds=round(t[-1] - t[0], 2), out=o[-120:])
+    w.report(["round_seconds"], round_seconds=round(t[-1] - t[0], 2))
+elif CASE == "lostreply":  # killed after the model answered and before the answer arrived; the model has to be asked again
+    w = World("w", [{"calls": [sh(fx("A")), sh(fx("B"))], "faults": ["hold"]}, END])
+    p = w.start(GOAL)
+    issued = w.wait_for(w.replies)
+    time.sleep(0.5)
+    at_kill, alive = w.rows(), p.poll() is None
+    w.kill()
+    w.finish(p, "killed")
+    w.run("-")
+    w.report(issued=bool(issued), alive=alive, at_kill=at_kill)
 elif CASE == "parcrash":   # killed with one call done, one done but not returned, one done or not started
-    w = World("w", [{"calls": [sh(fx("A")), sh(fx("B")), sh(f"sleep 0.3; {fx('C')}")]}, END])
-    open(f"{w.ctl}/hold_B", "w").close()
+    w = World("w", [{"calls": [sh(fx("A")), sh(fx("B")), sh(f"sleep 0.3; {fx('C')}")]}, END], hold="B")
     p = w.start(GOAL)
     held = w.wait_for(lambda: os.path.exists(f"{w.ctl}/held_B"))
     time.sleep(1.2)
-    before, alive = w.counts(), p.poll() is None
+    at_kill, alive = w.rows(), p.poll() is None
     w.kill()
-    p.wait()
-    c, o = w.run("-")
-    last = w.requests()[-1]
-    after = w.counts()
-    w.report(held and alive and c == 0 and after in ({"A": 1, "B": 1}, {"A": 1, "B": 1, "C": 1}) and last["step"] == 2 and not last["bad"], code=c, alive_at_kill=alive, at_kill=before, told=last["results"], out=o[-160:])
+    w.finish(p, "killed")
+    w.run("-")
+    w.report(["at_kill"], held=held, alive=alive, at_kill=at_kill)
 elif CASE == "cancel":     # stop while a tool runs; the tool must die, the session must stay usable
     w = World("w", [{"calls": [sh(f"{fx('START1')}; sleep 3; {fx('LATE1')}"), sh(f"{fx('START2')}; sleep 3; {fx('LATE2')}")]}, END])
     p = w.start(GOAL)
-    started = {"START1": 1, "START2": 1}
-    running = w.wait_for(lambda: w.counts() == started) and p.poll() is None  # both tools are inside their commands
+    running = w.wait_for(lambda: w.counts() == {"START1": 1, "START2": 1}) and p.poll() is None  # both tools are inside their commands
     t = time.time()
     p.send_signal(signal.SIGINT)
-    c1, o1 = w.finish(p, 10)
+    w.finish(p, "cancelled", 10)
     took = round(time.time() - t, 2)
     time.sleep(4)
-    after = w.counts()
-    c, o = w.run("Continue with something else.")
-    w.report(running and c1 != "TIMEOUT" and took < 3 and after == started and w.counts() == started and c == 0 and "ALL-DONE" in o, code=[c1, c], tools_were_running=running, stop_seconds=took, after_cancel=after, told=w.requests()[-1]["results"], out=o[-160:])
+    w.run("Continue with something else.")
+    w.report(["stop_seconds"], running=running, stop_seconds=took)
 elif CASE == "long":       # 40 tool rounds of about 6 KB each against a small window and a server that enforces it
-    n = 40
-    w = World("w", [{"calls": [sh(f"{fx('S%d' % i)}; head -c 6000 /dev/zero | tr '\\0' x")]} for i in range(n)] + [END], limit=100000, window=25000)
-    c, o = w.run(GOAL, timeout=55)
+    w = World("w", [{"calls": [sh(f"{fx('S%d' % i)}; {big}")]} for i in range(40)] + [END], limit=100000, window=25000)
+    w.run(GOAL, timeout=55)
     r = w.requests()
-    w.report("ALL-DONE" in o and w.counts() == {f"S{i}": 1 for i in range(n)}, code=c, overflows=sum(x["fault"] == "overflow" for x in r), max_bytes=max(x["bytes"] for x in r if x["main"]), goal_kept=r[-1]["goal"], out=o[-160:], counts=len(w.counts()))
+    w.report(["over_limit", "max_bytes"], over_limit=sum(x["fault"] == "limit" for x in r), max_bytes=max(x["bytes"] for x in r if x["main"]))
 elif CASE == "overflow":   # the server refuses although the client thought it fits
-    big = "head -c 6000 /dev/zero | tr '\\0' x"
-    w = World("w", [{"calls": [sh(f"{fx('S%d' % i)}; {big}")]} for i in range(6)] + [{"calls": [sh(fx("K"))], "faults": ["overflow"]}, END], window=100000 if NAME == "x" else 20000)
-    c, o = w.run(GOAL)
-    w.report("ALL-DONE" in o and w.counts() == {**{f"S{i}": 1 for i in range(6)}, "K": 1}, code=c, out=o[-200:])
+    w = World("w", [{"calls": [sh(f"{fx('S%d' % i)}; {big}")]} for i in range(6)] + [{"calls": [sh(fx("K"))], "faults": ["overflow"]}, END], window=20000)
+    w.run(GOAL)
+    w.report()
 elif CASE == "switch":     # one session across three vendors, with reasoning blocks and parallel calls in the history
-    turn = lambda k, think=False: {"calls": [sh(fx(k + "1")), sh(fx(k + "2"))], "text": "working", **({"think": True} if think else {})}
-    w = World("w", [turn("A", True), {**END, "think": True}, turn("B"), END, turn("C"), END, turn("D", True), END])
-    outs = [w.run(GOAL if i == 0 else f"part {i}", v) for i, v in enumerate(("va", "vb", "vc", "va"))]
-    r = w.requests()
-    w.report(all("ALL-DONE" in o for _, o in outs) and w.counts() == {k + n: 1 for k in "ABCD" for n in "12"}, code=[c for c, _ in outs], reasoning_kept_in_tool_loop=r[1]["thinking"] == 1, out=outs[-1][1][-200:])
-
-elif CASE == "after":      # what the session looks like after a cut-off tool call, when a person or the host just continues
-    cmd = fx("CUTOFF") + " ; echo and-then-the-important-second-half"
-    w = World("w", [{"calls": [sh(cmd)], "truncate": len(json.dumps({"command": cmd})) - 20}, {"calls": [sh(fx("K"))]}, END])
-    a = w.run(GOAL)
-    n = len(w.requests())
-    b = w.run("continue") if "ALL-DONE" not in a[1] else a
-    w.report("ALL-DONE" in b[1] and w.counts() == {"K": 1}, first=a, stopped_after_requests=n, told=[r["results"] for r in w.requests()])
+    turn = lambda k, **more: {"calls": [sh(fx(k + "1")), sh(fx(k + "2"))], "text": "working", **more}
+    w = World("w", [turn("A", think=True), {**END, "think": True}, turn("B"), END, turn("C"), END, turn("D", think=True), END])
+    for i, v in enumerate(("va", "vb", "vc", "va")):
+        w.run(GOAL if i == 0 else f"part {i}", v)
+    w.report()
 elif CASE == "double":     # a second process opens the same session while the first is inside a tool
-    w = World("w", [{"calls": [sh(f"sleep 2; {fx('A')}")]}, {"calls": [sh(fx("B"))]}, END])
+    w = World("w", [{"calls": [sh(f"{fx('A')}; sleep 3")]}, {"calls": [sh(fx("B"))]}, END])
     p = w.start(GOAL)
-    w.wait_for(w.requests)
-    time.sleep(0.6)
-    alive = p.poll() is None
-    log = w.log, w.mark
-    c2, o2 = w.run("-", timeout=20)
-    second = w.log, w.mark
-    w.log, w.mark = log
-    c1, _ = w.finish(p, 20)
-    r = w.requests()
-    w.report(alive and "LOCKED" in o2 and w.counts() == {"A": 1, "B": 1} and r[-1]["step"] == 3 and not any("Interrupted" in t or "interrupted" in t for x in r for t in x["results"]), code=[c1, c2], out=o2[-250:], steps_consumed=r[-1]["step"], told=r[-1]["results"])
-elif CASE.startswith("fuzz"):  # random kills over 12 rounds of three parallel calls with a small window; resume until finished
+    inside = w.wait_for(lambda: w.counts() == {"A": 1})
+    first, asked = w.log, len(w.requests())
+    w.run("-", timeout=20, role="refused")
+    alive, second_asked = inside and p.poll() is None, len(w.requests()) - asked
+    w.log = first
+    w.finish(p, "normal", 20)
+    w.report(alive=alive, second_asked=second_asked)
+else:                      # fuzz: random kills over 12 rounds of three parallel calls with a small window; resume until finished
     import random
     rnd = random.Random(int(CASE[4:] or 1))
-    n = 12
     pad = "; head -c 2500 /dev/zero | tr '\\0' x"
-    w = World("w", [{"calls": [sh(f"sleep 0.{rnd.randrange(1, 6)}; {fx('S%d%s' % (i, k))}{pad}") for k in "abc"]} for i in range(n)] + [END], limit=60000, window=15000)
-    kills, prompt, t0 = 0, GOAL, time.time()
-    while time.time() - t0 < 47:
+    # the second sleep leaves time for a kill after the effect and before its receipt is back
+    w = World("w", [{"calls": [sh(f"sleep 0.{rnd.randrange(1, 4)}; {fx('S%d%s' % (i, k))}{pad}; sleep 0.{rnd.randrange(1, 4)}") for k in "abc"]} for i in range(12)] + [END], limit=60000, window=15000)
+    kills, prompt, t0 = [], GOAL, time.time()
+    while time.time() - t0 < 90:
         p = w.start(prompt)
         try:
-            p.wait(0.4 + rnd.random() * 1.2 if kills < 25 else 30)
+            p.wait(0.4 + rnd.random() * 1.2 if len(kills) < 25 else 30)
+            w.finish(p, "resume" if prompt == "-" else "normal")
             break
         except subprocess.TimeoutExpired:
             w.kill()
-            p.wait()
-            kills += 1
-        if w.requests():
+            w.finish(p, "killed")
+            kills.append({"reply": len(w.replies()), "ledger": len(w.rows())})  # everything is dead now; what comes later belongs to the next segment
+        if any(r["main"] for r in w.requests()):
             prompt = "-"
-    r, c = w.requests(), w.counts()
-    planned = {f"S{i}{k}" for i in range(n) for k in "abc"}
-    # a kill can cost one round of three calls at most, so the ledger has a lower limit as well
-    w.report(c and set(c) <= planned and max(c.values()) == 1 and len(c) >= 3 * (n - kills) and kills > 0 and r[-1]["step"] == n + 1 and r[-1]["goal"], counts=len(c), not_in_plan=sorted(set(c) - planned), more_than_once=[k for k, v in c.items() if v > 1], never_ran=3 * n - len(c), kills=kills, steps=r[-1]["step"], seconds=round(time.time() - t0), max_bytes=max(x["bytes"] for x in r if x["main"]))
+    w.report(["seconds", "kill_count"], kills=kills, kill_count=len(kills), seconds=round(time.time() - t0))
