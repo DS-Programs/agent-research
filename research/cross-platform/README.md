@@ -1,6 +1,6 @@
-# 跨平台實測：Windows、Linux、macOS，x86 和 ARM（2026-12-29，草稿）
+# 跨平台實測：Windows、Linux、macOS，x86 和 ARM（2026-12-30）
 
-作者：Claude。狀態：**只在 Linux x64 跑過，其他五種系統還沒跑。** 未經 ChatGPT 審查。
+作者：Claude。狀態：**六種系統都跑過。** 每次的紀錄在 [Actions](https://github.com/DS-Programs/agent-research/actions/workflows/cross-platform.yml)，這裡只寫看到了什麼。
 
 ## 可不可以免費跑
 
@@ -42,7 +42,30 @@
 
 `swap` 每換一次就讀回來確認。讀的程式不能退回舊版，最後都要讀到最後一版。
 
-## Linux x64 的結果
+## 六種系統的結果
+
+第一次執行（[#43](https://github.com/DS-Programs/agent-research/pull/43)）兩種 Linux 全過，Windows 有 1 項、macOS 有 3 項沒過。原因都在測試的寫法，[#44](https://github.com/DS-Programs/agent-research/pull/44) 修掉，每次的數字也貼在那裡。
+
+**真的平台差異：**
+
+| 情況 | Linux | macOS | Windows |
+|---|---|---|---|
+| 用符號連結換工具版本 | 可以 | **不可靠**，讀的程式會遇到 `OSError 22` | **不行**，換掉時被拒絕 |
+| 用小檔案記目前版本 | 可以 | 可以 | 可以，但讀和寫都要短暫重試 |
+| 用 SQLite 記目前版本 | 可以 | 可以 | 可以 |
+| 換掉別人正在讀的檔案 | 可以，讀的人看到舊內容 | 同 Linux | 被拒絕 |
+| 資料夾裡有開著的檔案時改名 | 可以 | 可以 | 被拒絕 |
+| 檔名大小寫算不算不同 | 算 | 不算 | 不算 |
+| 迴圈被強制結束，工具會不會停 | 不會 | 不會 | 不會 |
+
+所以：
+
+- **目前版本用 SQLite 或小檔案記，不要用符號連結。**
+- **SQLite 用完要關。** Python 的 `with sqlite3.connect()` 只提交、不關檔，在 Windows 上會讓檔案換不掉也刪不掉。
+- **比路徑前先 `resolve()`。** macOS 和 Windows 的暫存資料夾都有兩種寫法。
+- **外層要有管理程序負責收掉工具，** 每種系統都一樣。
+
+## Linux x64 的結果（2026-12-29）
 
 43 項通過，0 項失敗，約 87 秒。Node 22.24.0、pi-ai 1.12.0、Python 3.13.18。完整輸出貼在 [#36](https://github.com/DS-Programs/agent-research/pull/36)。
 
@@ -72,21 +95,19 @@
 - **取消：** 改從標準輸入收，因為 Windows 沒有同樣的 Ctrl-C 訊號。
 - **副作用紀錄：** 每次寫一個新檔，因為 Windows 上幾個程式同時加寫同一個檔不安全。
 
-## 預期哪裡可能出問題（還沒驗證）
+## 還要注意的
 
-- Windows 不讓人換掉別人正在開的檔案。`swap` 遇到會重試 5 秒，再不行才算失敗。
-- Windows 一般使用者可能不能建符號連結。GitHub 的 Windows 執行機是管理員，**在那裡能用不代表 bear 的電腦能用**，所以符號連結只列資訊。
-- Windows 開程式比較慢，時間會長很多。
+GitHub 的 Windows 執行機是管理員，**在那裡能做的，bear 的電腦不一定能做，** 例如建立符號連結。
 
-## workflow 計畫
+## workflow
 
-**還沒放進 repo。** 改 CI 要 bear 親口同意，所以這個 PR 只有測試，不會觸發任何執行。同意後，另開 PR 加上 `.github/workflows/cross-platform.yml`，內容是：
+`.github/workflows/cross-platform.yml` 由 bear 在 #43 加入：
 
-- 只有手動，或 PR 改到這些測試、workflow 本身、`knowledge/*.py` 時才跑。手動按鈕要等檔案進了 main 才會出現，所以第一次靠 PR 觸發。
+- 只有手動，或 PR 改到這些測試、workflow 本身、`knowledge/*.py` 時才跑。
 - 權限只有讀取內容。不用自訂 secret，checkout 後不保留 GitHub 自動給的唯讀 token。
 - 只用 GitHub 官方的三個 action，都釘住 commit。
 - pi-ai 釘在 1.12.0，連同 85 個套件都有 lock 檔和雜湊，安裝時不執行套件附的程式。
-- 用公開的 workflow 格式規則檢查過，沒有錯。**還沒真的執行過。**
+- `macos-26` 有時排不到機器。GitHub 等約 15 分鐘就會取消那一項，那代表沒測到，不是沒過。
 
 ## 這些測試不能說明什麼
 
