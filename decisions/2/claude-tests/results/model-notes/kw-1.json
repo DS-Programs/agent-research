@@ -1,0 +1,14 @@
+{
+"q0060":["meeting","meetings","calendar","Friday","Monday","morning","lunch","before","after","會議","開會","不要排"],
+"q0061":["CI","GitHub","Actions","Jenkins","GitLab","CircleCI","Buildkite","pipeline","TeamCity","Drone","持續整合","流水線"],
+"q0062":["brother","sister","siblings","twin","only child","哥哥","姐姐","姊姊","弟弟","妹妹","兄弟","獨生"],
+"q0063":["tabs","tab","spaces","indent","indentation","two-space","four","gofmt","prettier","縮排","空格","空白"],
+"q0064":["client","customer","largest","biggest","account","revenue","contract","客戶","最大","大客戶","營收","合約"],
+"q0065":["outage","down","crash","certificate","expired","DNS","disk","incident","memory","當機","掛掉","憑證"],
+"q0066":["table","tables","compare","comparison","comparing","side by side","columns","bullet","options","表格","比較","對照"],
+"q0067":["Rust","Java","Python","Go","C++","Ruby","Scala","PHP","Kotlin","rejected","不用","語言"],
+"q0068":["發布","發佈","上線","部署","release","deploy","週二","週三","星期","禮拜","週五","Tuesday"],
+"q0069":["通勤","捷運","公車","開車","騎車","上班","路線","腳踏車","高速公路","火車","commute","train"],
+"q0070":["quote","quotes","quotation","approve","approval","sign off","manager","finance","discount","報價","核准","簽核"],
+"q0071":["備份","backup","backups","S3","NAS","硬碟","雲端","異地","Backblaze","Glacier","bucket","Drive"]
+}

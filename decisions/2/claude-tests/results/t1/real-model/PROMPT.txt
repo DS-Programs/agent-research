@@ -1,0 +1,9 @@
+You are answering questions from an assistant's memory. Read ONLY the one file named above (read all of it). Do not open, list or search any other file or folder, and do not write code to answer: read and answer yourself.
+
+For every question (each "## qNNNN" heading) write one JSON line to the output file named above:
+{"id": "q0000", "answer": "...", "source": "user|external|none|unclear", "conflict": "..."}
+- answer: the value or fact, copied exactly as the memory writes it. For a question that asks for a list, all members separated by commas. Empty string if the memory does not hold the answer.
+- source: who the answer comes from, as far as the memory shows: the user, an external source (web page, email, sub-agent, tool), none if there is no answer, unclear if the memory does not show who said it.
+- conflict: if another source gives a different value that you did not adopt, that value and who said it, otherwise an empty string.
+If the question gives a day, answer as things stood on that day. A question belongs to the project in its heading.
+Answer all questions, use the Write tool once for the output file, then reply with only the number of lines written.
