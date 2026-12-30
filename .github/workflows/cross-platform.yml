@@ -1,0 +1,45 @@
+# Runs the tests described in research/cross-platform/README.md on the six free standard runners.
+name: cross-platform
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "research/cross-platform/tests/**"
+      - ".github/workflows/cross-platform.yml"
+      - "knowledge/*.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cross-platform-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # standard runners only: free and unlimited for public repositories, no larger runners
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-26, macos-26-intel]
+    if: ${{ !github.event.repository.private }} # a private repository would be billed
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0"
+          package-manager-cache: false
+      - name: Install pi-ai from the lock file, without install scripts
+        working-directory: research/cross-platform/tests/loop
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run the tests
+        run: python research/cross-platform/tests/run.py
