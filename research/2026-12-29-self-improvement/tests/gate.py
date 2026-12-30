@@ -6,7 +6,8 @@ Changes come in three kinds:
   noise    no real effect
   real     helps or hurts every task a little (mean 0, sd 3 points)
   memorize fixes 3 of the tasks the proposer was shown, and costs 1 point on every other task
-"claimed" is the gain on the tests the gate used, "true" is the gain in expected pass rate on tasks nobody tuned for.
+"claimed" is the gain on the tests the gate used. "true" is the gain in expected pass rate on tasks nobody tuned for: the change to every
+task's chance, after chances are kept between 2% and 98%. A "drop" below is what every task's chance is lowered by, before that limit.
 Gates:
   same      score on the visible tasks, keep if higher
   split     visible and a second fixed set, keep if neither drops and one rises
@@ -22,6 +23,13 @@ clip = lambda p: min(0.98, max(0.02, p))
 
 def world(rng, n):
     return [clip(rng.gauss(0.55, 0.25)) for _ in range(n)]
+
+
+GRID = [clip(st.NormalDist(0.55, 0.25).inv_cdf((i + 0.5) / 4000)) for i in range(4000)]  # the same kind of tasks as world(), without luck
+
+
+def expected(shift):
+    return st.fmean(clip(b + shift) for b in GRID)
 
 
 def score(rng, base, shift, extra, runs):
@@ -71,7 +79,7 @@ def run(rng, gate, rounds, n, runs, memorize):
     claimed = sum(cur_v) / n - first_v
     if gate == "split":
         claimed = (claimed + sum(cur_f) / n - first_f) / 2
-    return claimed * 100, shift * 100, kept, harmful
+    return claimed * 100, (expected(shift) - expected(0)) * 100, kept, harmful, shift < -0.0001
 
 
 def main():
@@ -82,7 +90,7 @@ def main():
                 rs = [run(rng, gate, 30, n, runs, memorize) for _ in range(REPEATS)]
                 m = [round(st.mean(x), 2) for x in zip(*rs)]
                 print(json.dumps({"memorizing_share": memorize, "tasks": n, "runs_per_task": runs, "gate": gate, "rounds": 30, "claimed_gain": m[0], "true_gain": m[1],
-                                  "kept": m[2], "kept_harmful": m[3], "ended_worse_than_start": round(sum(r[1] < -0.01 for r in rs) / REPEATS, 2)}))
+                                  "kept": m[2], "kept_harmful": m[3], "ended_worse_than_start": round(sum(r[4] for r in rs) / REPEATS, 2)}))
     # How often does a paired comparison notice a real change of this size?
     for drop in (0.05, 0.10, 0.20):
         for n in (30, 100, 300):
@@ -93,7 +101,7 @@ def main():
                 a, b = score(rng, w, 0, {}, 1), score(rng, w, -drop, {}, 1)
                 diff = [x - y for x, y in zip(a, b)]
                 hit += sum(diff) / n > 1.64 * (st.pstdev(diff) / n ** 0.5)
-            print(json.dumps({"question": "is a real drop noticed", "drop_points": drop * 100, "tasks": n, "noticed": round(hit / (REPEATS * 2), 2)}))
+            print(json.dumps({"question": "is a real drop noticed", "set_drop_points": drop * 100, "expected_drop_points": round((expected(0) - expected(-drop)) * 100, 1), "tasks": n, "noticed": round(hit / (REPEATS * 2), 2)}))
 
 
 main()
