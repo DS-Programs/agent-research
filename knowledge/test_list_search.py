@@ -65,7 +65,7 @@ class ListAndSearch(unittest.TestCase):
     def test_claim_pages(self):
         want = self.expected_claims(status="author_reported")
         self.assertGreater(len(want), 3)
-        for limit in (1, 2, 3, len(want), 100):
+        for limit in (1, 2, 3, min(len(want), 99), 100):
             items, pages = self.all_pages(self.db.list_claims, limit, status="author_reported")
             self.assertEqual([c["id"] for c in items], want)
             self.assertEqual(pages, -(-len(want) // limit))

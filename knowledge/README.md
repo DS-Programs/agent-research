@@ -2,7 +2,7 @@
 
 **可以單獨使用的共用知識庫。** 現有 Codex、Claude Code 或其他 MCP 客戶端直接查詢同一份 Git 語料，不需等待自有 Harness，不需 ChatGPT 持續連線，不需向量資料庫、模型 API 金鑰或遠端服務。
 
-目前 corpus 包含原始研究、2026-12-26 的十個離線原型證據，防 prompt injection、工具供應鏈和 agent 隔離的研究，以及多 agent 與混用廠商的研究：8 個 topic、66 種做法、132 個 claim、227 個 evidence、125 個 source，共 558 筆。詳見 [原型整合對照與 v2 待議事項](prototype-integration.md)。原始 alpha 及 12/25 驗收另有固定歷史 revision。範圍標為 `seed` 或 `partial`，代表**已收錄的方法能確定完整列舉，不代表全網已研究完畢**。研究仍會擴充。
+目前 corpus 包含原始研究、2026-12-26 的十個離線原型證據，防 prompt injection、工具供應鏈和 agent 隔離的研究，多 agent 與混用廠商的研究，以及讓 agent 改進自己的研究：9 個 topic、79 種做法、175 個 claim、300 個 evidence、159 個 source，共 722 筆。詳見 [原型整合對照與 v2 待議事項](prototype-integration.md)。原始 alpha 及 12/25 驗收另有固定歷史 revision。範圍標為 `seed` 或 `partial`，代表**已收錄的方法能確定完整列舉，不代表全網已研究完畢**。研究仍會擴充。
 
 ## 1. 安裝與更新
 
