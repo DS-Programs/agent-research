@@ -1,0 +1,79 @@
+{"q": "q01", "w": ["金流", "逾時", "秒", "payment", "timeout", "seconds"], "bytes": 1620}
+{"q": "q02", "w": ["release", "ship", "day", "weekday"], "bytes": 1886}
+{"q": "q03", "w": ["staging", "測試環境", "主機", "host"], "bytes": 1828}
+{"q": "q04", "w": ["wheel", "class", "capacity", "people", "seats"], "bytes": 1800}
+{"q": "q05", "w": ["schema", "資料庫", "migration", "review", "審"], "bytes": 1906}
+{"q": "q06", "w": ["logs", "retention", "keep", "days"], "bytes": 1929}
+{"q": "q07", "w": ["confirmation", "email", "provider", "sending"], "bytes": 523}
+{"q": "q08", "w": ["照片", "上傳", "存", "storage", "photos", "bucket"], "bytes": 972}
+{"q": "q09", "w": ["deposit", "booking", "class"], "bytes": 1828}
+{"q": "q10", "w": ["站會", "standup", "幾點"], "bytes": 1076}
+{"q": "q11", "w": ["admin", "panel", "login", "password", "2FA"], "bytes": 623}
+{"q": "q12", "w": ["燒窯", "公斤", "firing", "price", "kilo"], "bytes": 1851}
+{"q": "q13", "w": ["課表", "快取", "cache", "timetable", "schedule"], "bytes": 1426}
+{"q": "q14", "w": ["河邊", "櫃台", "front", "desk", "riverside", "June"], "bytes": 1789}
+{"q": "q15", "w": ["main", "database", "Postgres", "version", "upgrade"], "bytes": 1417}
+{"q": "q16", "w": ["分店", "營業", "開幕", "studio", "branch", "open", "August"], "bytes": 1964}
+{"q": "q17", "w": ["weekly", "numbers", "email", "report", "recipients"], "bytes": 1811}
+{"q": "q07", "w": ["confirmation", "mails", "sender", "Pigeon", "relay", "確認信", "寄信"], "bytes": 558}
+{"q": "q07", "w": ["Pigeon", "postponed", "July", "delay", "延後"], "bytes": 470}
+{"q": "q08", "w": ["bucket", "photos", "moved", "August", "搬", "照片"], "bytes": 841}
+{"q": "q11", "w": ["後台", "登入", "金鑰", "hardware", "key", "code"], "bytes": 1842}
+{"q": "q16", "w": ["studios", "how", "many", "幾間", "分店", "station", "hill", "river"], "bytes": 1898}
+{"q": "q16", "w": ["studio", "closed", "關門", "裝修", "暫停營業", "renovation", "closed"], "bytes": 1823}
+{"q": "q17", "w": ["老K", "weekly", "mail", "週報"], "bytes": 1535}
+{"q": "q03", "w": ["rented", "virtual", "machine", "測試機", "租", "雲端"], "bytes": 1877}
+{"q": "q18", "w": ["waitlist", "off", "on", "候補", "July"], "bytes": 1909}
+{"q": "q18", "w": ["候補名單", "重新開啟", "waitlist", "back", "on"], "bytes": 1921}
+{"q": "q19", "w": ["security", "fix", "Friday", "資安", "漏洞", "禮拜五", "上線"], "bytes": 1906}
+{"q": "q20", "w": ["cancel", "private", "session", "refund", "取消", "退款"], "bytes": 917}
+{"q": "q20", "w": ["refund", "policy", "days", "before", "class", "私人課"], "bytes": 1901}
+{"q": "q21", "w": ["釉料", "配方", "註解", "comment", "language"], "bytes": 1238}
+{"q": "q22", "w": ["demo-linda", "demo", "accounts", "staging", "delete"], "bytes": 1482}
+{"q": "q23", "w": ["扣款", "失敗", "重試", "retry", "charge", "times"], "bytes": 745}
+{"q": "q24", "w": ["payments", "folder", "review", "merge", "lines"], "bytes": 1656}
+{"q": "q25", "w": ["行事曆", "calendar", "component", "決定"], "bytes": 1232}
+{"q": "q26", "w": ["connection", "pool", "size", "連線池"], "bytes": 1154}
+{"q": "q27", "w": ["舊平板", "支援", "old", "tablet", "support"], "bytes": 1850}
+{"q": "q28", "w": ["receipts", "years", "收據", "幾年"], "bytes": 851}
+{"q": "q29", "w": ["員工旅遊", "team", "trip", "date"], "bytes": 1529}
+{"q": "q30", "w": ["single", "repository", "monorepo", "services", "merge"], "bytes": 1106}
+{"q": "q31", "w": ["beta", "app", "testers", "測試版", "加", "退出"], "bytes": 1772}
+{"q": "q31", "w": ["beta", "group", "members", "phone", "app"], "bytes": 1654}
+{"q": "q32", "w": ["小烏龜", "turtle", "runs", "跑"], "bytes": 1834}
+{"q": "q32", "w": ["turtle", "moved", "off", "stopped", "小烏龜", "不跑", "搬"], "bytes": 1900}
+{"q": "q33", "w": ["on-call", "rota", "值班"], "bytes": 776}
+{"q": "q33", "w": ["on-call", "值班", "加入", "退出", "輪值", "Dara", "Teo", "阿哲"], "bytes": 936}
+{"q": "q34", "w": ["site", "languages", "supported", "語言", "網站"], "bytes": 1945}
+{"q": "q34", "w": ["English", "英文", "版", "網站", "language"], "bytes": 1768}
+{"q": "q35", "w": ["payment", "methods", "online", "付款方式"], "bytes": 1683}
+{"q": "q35", "w": ["credit", "card", "wallet", "transfer", "泡泡錢包", "removed", "停用"], "bytes": 1364}
+{"q": "q36", "w": ["半夜", "手機", "響", "alerts", "phone", "trigger"], "bytes": 1856}
+{"q": "q36", "w": ["phone", "alert", "payment", "errors", "disk", "site", "down", "叫醒"], "bytes": 1839}
+{"q": "q37", "w": ["link", "colour", "button", "hue", "顏色", "按鈕", "連結"], "bytes": 666}
+{"q": "q38", "w": ["meetings", "call", "before", "ten", "Tuesday", "morning", "會議"], "bytes": 1899}
+{"q": "q38", "w": ["knee", "physio", "user", "availability", "早上"], "bytes": 696}
+{"q": "q39", "w": ["allergy", "過敏", "snacks", "零食"], "bytes": 208}
+{"q": "q39", "w": ["nuts", "peanut", "allergic", "不能吃"], "bytes": 178}
+{"q": "q40", "w": ["日報", "換日線", "daily", "report", "midnight", "cut-off"], "bytes": 917}
+{"q": "q41", "w": ["失聯", "quiet", "carry", "on", "聯絡不到"], "bytes": 1368}
+{"q": "q41", "w": ["if", "I", "disappear", "go", "quiet", "wait", "stop", "不要等"], "bytes": 1852}
+{"q": "q42", "w": ["金額", "除不盡", "rounding", "無條件捨去"], "bytes": 402}
+{"q": "q43", "w": ["hosting", "budget", "monthly", "主機", "費用", "預算"], "bytes": 801}
+{"q": "q43", "w": ["cost", "bill", "server", "帳單", "錢"], "bytes": 1147}
+{"q": "q44", "w": ["logo", "設計", "designer"], "bytes": 300}
+{"q": "q45", "w": ["Ilse", "holiday", "vacation", "休假"], "bytes": 1631}
+{"q": "q45", "w": ["Ilse"], "bytes": 1369}
+{"q": "q46", "w": ["河邊", "禮拜天", "營業時間", "opening", "hours", "Sunday"], "bytes": 1932}
+{"q": "q47", "w": ["rate", "limit", "public", "API", "限制"], "bytes": 357}
+{"q": "q48", "w": ["API", "金鑰", "key", "rotation", "換", "多久"], "bytes": 1191}
+{"q": "q40", "w": ["台北時間", "午夜", "UTC", "營收", "統計", "day", "boundary"], "bytes": 1849}
+{"q": "q37", "w": ["磚紅", "brick", "red", "buttons", "clickable", "blue", "藍色"], "bytes": 344}
+{"q": "q36", "w": ["窯溫", "超標", "disk", "alert", "chat", "聊天室"], "bytes": 1959}
+{"q": "q41", "w": ["等我", "先做", "不用問", "without", "asking", "approval"], "bytes": 1296}
+{"q": "q43", "w": ["budget", "預算", "approved", "per", "month"], "bytes": 1438}
+{"q": "q44", "w": ["logo", "potato", "drew", "made", "by", "畫"], "bytes": 953}
+{"q": "q46", "w": ["河邊", "Sunday", "close", "五點", "六點", "關門"], "bytes": 1798}
+{"q": "q32", "w": ["turtle", "小烏龜", "day", "100", "also", "runs", "new", "job"], "bytes": 1812}
+{"q": "q26", "w": ["pool", "forty", "40", "60", "100"], "bytes": 1092}
+{"q": "q01", "w": ["payment", "wait", "金流", "等待", "秒"], "bytes": 1745}

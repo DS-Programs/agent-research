@@ -1,0 +1,11 @@
+{"n": 10, "verdict": "minor", "why": "open end and state current although Sven was back at the end of August (~day 92); the end is only in the condition text, valid_to should be 92"}
+{"n": 24, "verdict": "minor", "why": "value 10:30 is not in the cited lines; the line that gives it, e298, is missing from sources"}
+{"n": 26, "verdict": "minor", "why": "e393 says 'from this week', i.e. from Monday day 106; valid_from 110 is the day it was told"}
+{"n": 51, "verdict": "minor", "why": "open end and state current although the condition ran out with the summer holidays; nothing in the log says what came after"}
+{"n": 60, "verdict": "minor", "why": "valid 37-37 gives no colour at all for the days before 37, when green was in use; valid_from should be 1/unknown as in facts 139 and 202"}
+{"n": 84, "verdict": "minor", "why": "state superseded but valid_to null, so by dates Juno still looks like the hill front desk; e354 speaks only of June"}
+{"n": 143, "verdict": "minor", "why": "valid_from 17, but e377 says June as a whole; by dates days 1-16 show only 老K (fact 144 starts on day 1). Correct only in the condition text"}
+{"n": 201, "verdict": "minor", "why": "open end and state current; one month from day 78 ended about day 108. Condition text says so, deletion never reported"}
+{"missing": "e041", "what": "borderline: user prefers spaces, 阿哲 prefers tabs; agreed not to discuss it"}
+{"missing": "e221", "what": "borderline: one kiln slot booked for a whole year is a teacher's and legitimate, not an error"}
+{"missing": "e025", "what": "borderline: user does not work on weekends (made a short exception on day 76, e276)"}

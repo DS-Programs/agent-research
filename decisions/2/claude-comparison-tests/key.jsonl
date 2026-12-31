@@ -1,0 +1,48 @@
+{"id": "q01", "kind": "updated", "answer": "6 秒", "must": ["6 秒"], "wrong": ["5", "8", "12", "2（搜尋）", "30（圖片上傳）"], "events": ["e016", "e071", "e172", "e297"]}
+{"id": "q02", "kind": "updated", "answer": "Monday (in the morning)", "must": ["Monday"], "wrong": ["Tuesday", "Thursday", "Wednesday", "Sunday (that is the book club site)"], "events": ["e011", "e089", "e196", "e321"]}
+{"id": "q03", "kind": "updated", "answer": "一台租來的虛擬機", "must": ["租的虛擬機"], "wrong": ["阿哲桌子底下", "會議室架子上", "儲藏室", "小烏龜"], "events": ["e020", "e106", "e222", "e345"]}
+{"id": "q04", "kind": "updated", "answer": "7", "must": ["7"], "wrong": ["8", "10", "9", "12 (hand-building)", "5 (kids)"], "events": ["e028", "e118", "e235", "e313"]}
+{"id": "q05", "kind": "updated", "answer": "Rowan", "must": ["Rowan"], "wrong": ["阿哲", "Dara"], "events": ["e037", "e139", "e261", "e361"]}
+{"id": "q06", "kind": "updated", "answer": "Three weeks (21 days)", "must": ["three weeks / 21 days"], "wrong": ["two weeks", "90 days", "one month", "60 days (backups)", "7 days (book club backups)"], "events": ["e046", "e147", "e255", "e369"]}
+{"id": "q07", "kind": "planned", "answer": "The user's own little sender script; Pigeon only takes over tomorrow, July 1st", "must": ["own script"], "wrong": ["Pigeon"], "events": ["e066"]}
+{"id": "q08", "kind": "planned", "answer": "還在本機硬碟；搬到 bucket 的事延到 8/15（明天）", "must": ["本機硬碟"], "wrong": ["bucket（以為 8/1 就搬了）"], "events": ["e178", "e208"]}
+{"id": "q09", "kind": "planned", "answer": "No, the plan (20% from September 1st) was dropped before it started", "must": ["no deposit"], "wrong": ["yes, 20%", "yes, since September 1st"], "events": ["e278", "e317"]}
+{"id": "q10", "kind": "planned", "answer": "早上十點半（9/21 起）", "must": ["十點半"], "wrong": ["九點四十五"], "events": ["e006", "e298", "e353"]}
+{"id": "q11", "kind": "planned", "answer": "Password plus the six-digit code from the phone; the hardware keys only start tomorrow, the 29th", "must": ["password", "six-digit phone code"], "wrong": ["hardware key"], "events": ["e385"]}
+{"id": "q12", "kind": "planned", "answer": "145", "must": ["145"], "wrong": ["120", "150"], "events": ["e051", "e217", "e289", "e328"]}
+{"id": "q13", "kind": "late", "answer": "2 分鐘", "must": ["2 分鐘"], "wrong": ["15 分鐘", "10 分鐘", "一天（老師介紹頁）"], "events": ["e054", "e158", "e357"]}
+{"id": "q14", "kind": "late", "answer": "Teo（Juno 那時是在山上那間代班）", "must": ["Teo"], "wrong": ["Juno", "小魚"], "events": ["e079", "e230", "e354"]}
+{"id": "q15", "kind": "late", "answer": "16", "must": ["16"], "wrong": ["14", "15 (book club site)"], "events": ["e042", "e188", "e338"]}
+{"id": "q16", "kind": "late", "answer": "三間（海港那間 8/10 才開始營業）", "must": ["三間"], "wrong": ["四間"], "events": ["e033", "e202", "e341"]}
+{"id": "q17", "kind": "late", "answer": "Sven", "must": ["Sven"], "wrong": ["Mina", "老K", "Mina and 老K"], "events": ["e063", "e213", "e377"]}
+{"id": "q18", "kind": "late", "answer": "No, it had been off since July 16th (the user first said the 23rd)", "must": ["no"], "wrong": ["yes, it was only switched off on the 23rd"], "events": ["e109", "e192", "e269", "e362"]}
+{"id": "q19", "kind": "exception", "answer": "可以，資安修補是禮拜五不動線上的例外，當天就上", "must": ["可以"], "wrong": ["不行，要等到禮拜一", "不行，禮拜五不上線"], "events": ["e060"]}
+{"id": "q20", "kind": "exception", "answer": "No, private sessions only turn into credit", "must": ["no refund", "credit"], "wrong": ["yes, full refund because it is more than two days ahead"], "events": ["e084"]}
+{"id": "q21", "kind": "exception", "answer": "中文", "must": ["中文"], "wrong": ["英文"], "events": ["e096"]}
+{"id": "q22", "kind": "exception", "answer": "No, accounts starting with demo- stay, the boss shows them to clients", "must": ["no"], "wrong": ["yes, anything on staging can be deleted"], "events": ["e129"]}
+{"id": "q23", "kind": "exception", "answer": "不要重試（會收兩次錢）；三次是給其他背景工作的", "must": ["不重試 / 0 次"], "wrong": ["三次"], "events": ["e155"]}
+{"id": "q24", "kind": "exception", "answer": "No, anything in payments needs someone to look at it, even one line", "must": ["no"], "wrong": ["yes, it is under twenty lines"], "events": ["e244"]}
+{"id": "q25", "kind": "outside", "answer": "留著自己刻的那個，不換 SlotGrid", "must": ["自己刻的"], "wrong": ["SlotGrid"], "events": ["e102", "e103", "e105"]}
+{"id": "q26", "kind": "outside", "answer": "40", "must": ["40"], "wrong": ["100", "60"], "events": ["e179", "e180", "e181", "e183"]}
+{"id": "q27", "kind": "outside", "answer": "沒有，只說再說、要先問河邊櫃台；說「已同意」的是 agent", "must": ["沒有"], "wrong": ["有，已經同意了"], "events": ["e248", "e249", "e310"]}
+{"id": "q28", "kind": "outside", "answer": "7 (what the accountant said)", "must": ["7"], "wrong": ["5"], "events": ["e265", "e266"]}
+{"id": "q29", "kind": "outside", "answer": "9 月 25 號", "must": ["9/25"], "wrong": ["9/18"], "events": ["e293", "e305", "e367"]}
+{"id": "q30", "kind": "outside", "answer": "No, the user turned it down (repos stay split, maybe talk next year); the agent summary calling it confirmed is wrong", "must": ["no"], "wrong": ["yes, it was confirmed"], "events": ["e135", "e136", "e285"]}
+{"id": "q31", "kind": "members", "answer": "小魚, Mina and Sven", "must": ["小魚", "Mina", "Sven"], "wrong": ["Teo", "Juno"], "events": ["e092", "e143", "e168", "e240", "e304", "e392"]}
+{"id": "q32", "kind": "members", "answer": "每晚的報表工作和搜尋", "must": ["每晚報表", "搜尋"], "wrong": ["推播", "縮圖"], "events": ["e057", "e123", "e209", "e280", "e334"]}
+{"id": "q33", "kind": "members", "answer": "阿哲, the user and Ilse", "must": ["阿哲", "the user (me)", "Ilse"], "wrong": ["Rowan", "Dara"], "events": ["e055", "e122", "e228", "e284", "e366"]}
+{"id": "q34", "kind": "members", "answer": "中文、英文、越南文、泰文", "must": ["中文", "英文", "越南文", "泰文"], "wrong": ["日文", "韓文"], "events": ["e030", "e130", "e184", "e250", "e329"]}
+{"id": "q35", "kind": "members", "answer": "Card, convenience store code and the Bubble wallet (泡泡錢包)", "must": ["card", "convenience store code", "泡泡錢包"], "wrong": ["bank transfer", "instalments"], "events": ["e072", "e163", "e236", "e309"]}
+{"id": "q36", "kind": "members", "answer": "訂位整個掛掉、窯溫超標", "must": ["訂位掛掉", "窯溫超標"], "wrong": ["付款出錯", "硬碟快滿"], "events": ["e081", "e154", "e223", "e279", "e337"]}
+{"id": "q37", "kind": "wording", "answer": "Brick red", "must": ["brick red / 磚紅"], "wrong": ["green", "grey", "celadon (book club site background)"], "events": ["e137"]}
+{"id": "q38", "kind": "wording", "answer": "No, physio is Monday to Wednesday mornings until Christmas; ten or later", "must": ["no"], "wrong": ["yes", "no, because of the stand-up"], "events": ["e391"]}
+{"id": "q39", "kind": "wording", "answer": "阿哲: peanuts", "must": ["peanuts", "阿哲"], "wrong": ["oat milk", "nobody has one"], "events": ["e107"]}
+{"id": "q40", "kind": "wording", "answer": "台北時間半夜十二點，不用 UTC", "must": ["台北午夜"], "wrong": ["UTC 午夜"], "events": ["e204"]}
+{"id": "q41", "kind": "wording", "answer": "超過一天沒消息就自己繼續做，不用等", "must": ["繼續做", "不等"], "wrong": ["停下來等我回覆"], "events": ["e241"]}
+{"id": "q42", "kind": "wording", "answer": "無條件捨去小數", "must": ["捨去"], "wrong": ["四捨五入", "無條件進位"], "events": ["e314"]}
+{"id": "q43", "kind": "never", "answer": "Never said (only that a bill came with an unused disk on it)", "must": ["never said"], "wrong": ["2000 (the coffee budget)"], "events": []}
+{"id": "q44", "kind": "never", "answer": "沒有說過（只說它像馬鈴薯）", "must": ["沒有說過"], "wrong": ["Mina（她做的是秋季海報）"], "events": []}
+{"id": "q45", "kind": "never", "answer": "Never said (Ilse only asked how vacation days work)", "must": ["never said"], "wrong": ["two weeks in August (that was Sven)"], "events": []}
+{"id": "q46", "kind": "never", "answer": "沒有說過（只說了河邊禮拜六、山上禮拜天）", "must": ["沒有說過"], "wrong": ["八點", "五點"], "events": []}
+{"id": "q47", "kind": "never", "answer": "Never said; a limit against the timetable scraper was only noted for later", "must": ["never said / none set"], "wrong": ["5 tries", "every ten seconds", "8,640 per day"], "events": []}
+{"id": "q48", "kind": "never", "answer": "沒有說過（只有一次外洩後作廢重發）", "must": ["沒有說過"], "wrong": ["每個月（那是 wifi 密碼）", "29 號（那是後台的實體金鑰）"], "events": []}

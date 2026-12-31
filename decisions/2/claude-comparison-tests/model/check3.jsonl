@@ -1,0 +1,24 @@
+{"n": 36, "verdict": "wrong", "why": "Still current with no end, but says the main database is old (14); it was upgraded to 16 on day 52 (e188). Should end at 52."}
+{"n": 46, "verdict": "minor", "why": "e357 says the cache was really 15 minutes in early July, 'not the ten I said'; ten for days 15-31 is the user's unsure guess (June itself was not stated)."}
+{"n": 57, "verdict": "wrong", "why": "Days 17-59 says the report went to Mina only; e377 corrects this: in June and July it went to both Mina and 老K. Overlaps fact 277 on the same single-valued predicate, so a past query returns two different answers. Should be zeroed/cancelled like the other corrected facts."}
+{"n": 58, "verdict": "wrong", "why": "Still current with no end, but says Mina reads the report on her phone; since day 59 it goes to Sven instead of her (e213). The reader and the reason ended at 59; whether the no-wide-tables rule holds for Sven was never said."}
+{"n": 63, "verdict": "minor", "why": "'Will add them the next day' is valid until 30, but on day 19 the records were already in place (e074)."}
+{"n": 78, "verdict": "minor", "why": "One-day past event with state current and an empty period 23-23; the same pattern is used for facts that were never valid."}
+{"n": 119, "verdict": "minor", "why": "'Current work' from day 38 with no end; e141 shows the rows archived right after. No later mention, so probably finished."}
+{"n": 133, "verdict": "minor", "why": "Past June event with valid_to 30 but state current."}
+{"n": 138, "verdict": "minor", "why": "One-day past event with state current and an empty period 45-45."}
+{"n": 142, "verdict": "minor", "why": "'Half written' is still current on day 120; on day 94 an outage report was being corrected for the auditor (e338, e340), so probably outdated, though completion is never stated."}
+{"n": 151, "verdict": "wrong", "why": "Pool size 100 is shown as valid on days 50-51 and 'superseded', as if it had been true; e183 says that file is stale and not loaded for a year, 40 stands. A query for day 50 returns 100 next to 40. Should be cancelled with no valid period."}
+{"n": 174, "verdict": "minor", "why": "Still planned with no end, but the price rise went live on day 107 (e381)."}
+{"n": 182, "verdict": "minor", "why": "'Starts this week' is relative to day 64 but the fact is current with no end; the role itself is right."}
+{"n": 187, "verdict": "wrong", "why": "No new kids' sessions only until the end of the summer holidays (e239); valid_to is null, so on day 120 (28 September) it still reads as current. Needs an end at about day 93."}
+{"n": 190, "verdict": "minor", "why": "'Often lately' at the harbour site was before its opening on day 71; no end set."}
+{"n": 197, "verdict": "minor", "why": "Was about one possible typhoon the week after day 68; no end set, reads like a standing rule."}
+{"n": 203, "verdict": "wrong", "why": "5 years is shown as current with no end, but the user rejected it in the next message (e266: 7 years, ignore what is online). State should be cancelled."}
+{"n": 212, "verdict": "wrong", "why": "Keep the local copy 'one more month' from day 78 (e277); valid_to is null, so on day 120 it still says keep for one more month. Needs an end at about day 108."}
+{"n": 217, "verdict": "wrong", "why": "'Next one runs overnight' was said on day 78 about that night (e282); valid_to null keeps it current on day 120. Should end at 79."}
+{"n": 225, "verdict": "wrong", "why": "18 September is shown as the valid outing date for days 81-85; e305 says that calendar entry was wrong and the date is the 25th, so it was never true. A query for day 82 returns only the 18th. Should have no valid period, like the other corrected facts."}
+{"n": 264, "verdict": "minor", "why": "Period 1-30 with exclusive end leaves out 30 June (day 30)."}
+{"n": 265, "verdict": "minor", "why": "Period 1-30 with exclusive end leaves out 30 June (day 30)."}
+{"n": 270, "verdict": "minor", "why": "Past explanation with valid_to 53 but state current."}
+{"n": 299, "verdict": "minor", "why": "Past event with state current and an empty period 117-117."}

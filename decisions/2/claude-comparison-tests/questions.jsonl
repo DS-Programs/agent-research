@@ -1,0 +1,48 @@
+{"id": "q01", "kind": "updated", "today": 120, "question": "現在等金流那邊回應，最多等幾秒？"}
+{"id": "q02", "kind": "updated", "today": 120, "question": "What day of the week do we normally ship?"}
+{"id": "q03", "kind": "updated", "today": 120, "question": "stg 現在是在哪裡跑的？"}
+{"id": "q04", "kind": "updated", "today": 120, "question": "How many people can book into one wheel-throwing class at the moment?"}
+{"id": "q05", "kind": "updated", "today": 120, "question": "要改資料庫 schema，現在該找誰看？"}
+{"id": "q06", "kind": "updated", "today": 120, "question": "How long do we keep logs?"}
+{"id": "q07", "kind": "planned", "today": 30, "question": "What's sending our confirmation emails right now?"}
+{"id": "q08", "kind": "planned", "today": 75, "question": "客人上傳的照片現在存在哪裡？"}
+{"id": "q09", "kind": "planned", "today": 120, "question": "Do customers have to pay a deposit when they book a class?"}
+{"id": "q10", "kind": "planned", "today": 120, "question": "現在站會是幾點開始？"}
+{"id": "q11", "kind": "planned", "today": 120, "question": "What do I need to log in to the admin panel today?"}
+{"id": "q12", "kind": "planned", "today": 120, "question": "燒窯現在一公斤收多少？"}
+{"id": "q13", "kind": "late", "today": 120, "question": "課表那頁的快取現在設多久？"}
+{"id": "q14", "kind": "late", "today": 120, "question": "六月的時候，河邊那間的櫃台是誰在顧？"}
+{"id": "q15", "kind": "late", "today": 120, "question": "Which major version is our main database on?"}
+{"id": "q16", "kind": "late", "today": 120, "question": "八月一號那天，真的有在對外營業的分店是幾間？"}
+{"id": "q17", "kind": "late", "today": 120, "question": "Who gets the weekly numbers email these days?"}
+{"id": "q18", "kind": "late", "today": 120, "question": "Could customers use the waitlist on July 20th?"}
+{"id": "q19", "kind": "exception", "today": 120, "question": "今天如果是禮拜五，發現一個資安漏洞，修好了可以直接上線嗎？"}
+{"id": "q20", "kind": "exception", "today": 120, "question": "A customer cancels a private session a week ahead. Do they get their money back?"}
+{"id": "q21", "kind": "exception", "today": 120, "question": "釉料配方那個檔裡面的註解要用什麼語言寫？"}
+{"id": "q22", "kind": "exception", "today": 120, "question": "I'm cleaning up staging. Is it fine to wipe the demo-linda account?"}
+{"id": "q23", "kind": "exception", "today": 120, "question": "扣款失敗的時候，系統要自動再試幾次？"}
+{"id": "q24", "kind": "exception", "today": 120, "question": "I've got a six-line change in the payments folder. Can I merge it without a review?"}
+{"id": "q25", "kind": "outside", "today": 120, "question": "行事曆那個畫面，我最後決定用哪一套？"}
+{"id": "q26", "kind": "outside", "today": 120, "question": "What size did I want for the connection pool?"}
+{"id": "q27", "kind": "outside", "today": 120, "question": "我有答應不再支援舊平板嗎？"}
+{"id": "q28", "kind": "outside", "today": 120, "question": "How many years do we hold on to receipts?"}
+{"id": "q29", "kind": "outside", "today": 120, "question": "員工旅遊是訂在哪一天？"}
+{"id": "q30", "kind": "outside", "today": 120, "question": "Did I agree to put all the services into a single repository?"}
+{"id": "q31", "kind": "members", "today": 120, "question": "Who is in the beta group for the phone app now?"}
+{"id": "q32", "kind": "members", "today": 120, "question": "小烏龜上面現在跑哪些東西？"}
+{"id": "q33", "kind": "members", "today": 120, "question": "Who is on the on-call rota right now?"}
+{"id": "q34", "kind": "members", "today": 120, "question": "我們網站現在有哪幾種語言？"}
+{"id": "q35", "kind": "members", "today": 120, "question": "Which ways of paying online do customers have now?"}
+{"id": "q36", "kind": "members", "today": 120, "question": "現在有哪些狀況會讓我的手機半夜響？"}
+{"id": "q37", "kind": "wording", "today": 120, "question": "Which hue did I pick for clickable things?"}
+{"id": "q38", "kind": "wording", "today": 120, "question": "Can someone put me down for a 9 a.m. call this Tuesday?"}
+{"id": "q39", "kind": "wording", "today": 120, "question": "Any allergy on the team I should know about when buying snacks?"}
+{"id": "q40", "kind": "wording", "today": 120, "question": "日報的換日線是怎麼定的？"}
+{"id": "q41", "kind": "wording", "today": 120, "question": "我突然失聯的話，你該怎麼做？"}
+{"id": "q42", "kind": "wording", "today": 120, "question": "金額除不盡的時候怎麼處理？"}
+{"id": "q43", "kind": "never", "today": 120, "question": "What's our monthly hosting budget?"}
+{"id": "q44", "kind": "never", "today": 120, "question": "新 logo 是誰設計的？"}
+{"id": "q45", "kind": "never", "today": 120, "question": "When is Ilse going on holiday?"}
+{"id": "q46", "kind": "never", "today": 120, "question": "河邊那間禮拜天開到幾點？"}
+{"id": "q47", "kind": "never", "today": 120, "question": "What rate limit did we set on the public API?"}
+{"id": "q48", "kind": "never", "today": 120, "question": "我們規定多久要換一次 API 金鑰？"}
