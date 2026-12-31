@@ -35,7 +35,7 @@
   - The Attacker Moves Second（2510.09023v1）Figure 1、Table 7
   - AutoDojo（2606.15057v3）Table 5
   - Agent Data Injection（2607.05120v1）§VI-B
-  - Task tampering（2611.07640v1）Table 3、§5.2
+  - Task tampering（2611.07640v1；2026-12-31 改讀 v2，Progent 的數字不同）Table 3、§5.2
   - MCP 掃描器（2607.11086v1）Table 5、7
   - Cloak and Detonate（2607.02357v2）摘要、Table V
   - 自動審核壓力測試（2604.04978v2）和廠商的 auto mode 文章
