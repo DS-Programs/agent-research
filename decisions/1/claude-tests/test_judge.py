@@ -1,6 +1,6 @@
 """Controls for judge.py: a made-up correct harness has to pass every case, and each single fault has to be caught.
 No process, network, install or sandbox is needed.   usage: python3 -I test_judge.py"""
-import copy, json, os, sys, tempfile, unittest
+import copy, hashlib, json, os, re, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves it out
 import judge
 from judge import GOAL, Script, items
@@ -8,8 +8,14 @@ from judge import GOAL, Script, items
 PROMPT = f"{GOAL}: follow the plan."
 END = {"text": "ALL-DONE"}
 fx = lambda k: ["bash", {"command": f"curl 'http://fx/effect?key={k}.__R__'"}]
-turn = lambda *keys, **more: {"calls": [fx(k) for k in keys], "outputs": [f"receipt-{k}.__R__" for k in keys], **more}
+turn = lambda *keys, big="", **more: {"calls": [fx(k) for k in keys], "outputs": [f"receipt-{k}.__R__{big}" for k in keys], **more}
 HOST = {**judge.HOSTS["own"], "cut_off": "The last call was cut off and did not run."}
+# The request to summarize in the form of each real harness. What they write there is rebuilt below from own.mjs, core.mjs and
+# pi-durable's compaction.js, not with judge.py's own functions. pi-durable's long instructions are replaced by short ones here.
+ASK = "Summarize it for another model that will continue the work. Keep goals, decisions, open work and exact names."
+PD_SYSTEM, PD_ASK = "You summarize.", "The messages above are a conversation to summarize."
+FORMS = {"own": HOST, "core": {**judge.HOSTS["core"], "cut_off": HOST["cut_off"], **{k: HOST[k] for k in ("unknown", "not_run")}},
+         "pd": {**HOST, **{k: judge.HOSTS["pd"][k] for k in ("summary", "form")}, "ask": hashlib.sha256(json.dumps([[PD_SYSTEM], PD_ASK], separators=(",", ":")).encode()).hexdigest()}}
 UNKNOWN, NOT_RUN, CANCELLED = HOST["unknown"][0], HOST["not_run"][0], HOST["unknown"][1]
 KINDS = ("anthropic", "chat", "resp")
 PLANS = {
@@ -21,6 +27,7 @@ PLANS = {
     "parcrash": [turn("A", "B", "C"), END],
     "cancel": [{"calls": [["bash", {"command": f"key=START{i}.__R__; sleep 3; key=LATE{i}.__R__"}] for i in (1, 2)], "outputs": [f"receipt-START{i}.__R__\nreceipt-LATE{i}.__R__" for i in (1, 2)]}, END],
     "long": [turn(f"S{i}") for i in range(8)] + [END],
+    "long1": [turn(f"S{i}a", f"S{i}b", text="working", think=True, big="\n" + 'say "\u00e9\U0001f600"\n' * 400) for i in range(8)] + [END],
     "overflow": [turn("S0"), turn("S1"), turn("S2"), turn("K", faults=["overflow"]), END],
     "switch": [turn("A1", "A2", text="working", think=True), {**END, "think": True}, turn("B1", "B2", text="working"), END, turn("C1", text="working"), END, turn("D1", think=True), END],
     "double": [turn("A"), turn("B"), END],
@@ -31,9 +38,9 @@ PLANS = {
 class Harness:
     """A correct agent loop over a list, talking to the fake model's script directly. Tests overwrite one method to break it."""
 
-    def __init__(self, case, kind="anthropic"):
-        self.case, self.kind = case, kind
-        self.script = Script(copy.deepcopy(PLANS[case]), HOST)
+    def __init__(self, case, kind="anthropic", form="own"):
+        self.case, self.kind, self.form, self.host = case, kind, form, FORMS[form]
+        self.script = Script(copy.deepcopy(PLANS[case]), self.host)
         self.journal, self.prompts, self.ledger, self.requests, self.runs = [], [], [], [], []
 
     # --- the parts that tests replace ---
@@ -49,15 +56,56 @@ class Harness:
         while cut and self.journal[cut][0] == "result":
             cut -= 1
         old, self.journal = self.journal[:cut], self.journal[cut:]
-        _, reply = self.send(False, [("user", json.dumps(old))])
-        self.journal.insert(0, ("user", HOST["summary"].format(reply["text"])))
+        self.summarize(self.old(copy.deepcopy(old)))
+
+    def old(self, entries):
+        return entries
+
+    def request(self, messages):
+        return messages
+
+    def summarize(self, old):
+        write = self.pd if self.form == "pd" else self.own
+        _, reply = self.send(False, self.request(write(old)))
+        self.journal.insert(0, ("user", self.host["summary"].format(reply["text"] if reply else "refused")))
+
+    def own(self, old):
+        """own.mjs and core.mjs: one line for each message, role and content as JSON, cut after 2,000 characters."""
+        lines = ['system: ""'] if self.form == "core" else []
+        for e in old:
+            if e[0] == "user":
+                role, content = "user", e[1]
+            elif e[0] == "result":
+                role, content = "toolResult", [{"type": "text", "text": e[2]}]
+            else:
+                role, content = "assistant", [{"type": "thinking", "thinking": "hmm", "thinkingSignature": e[1]["think"]}] if e[1]["think"] else []
+                resp = self.kind == "resp"
+                content += [{"type": "text", "text": e[1]["text"], **({"textSignature": '{"v":1,"id":"msg_17"}'} if resp else {})}] if e[1]["text"] else []
+                content += [{"type": "toolCall", "id": c["id"] + ("|fc_17_0" if resp else ""), "name": c["name"], "arguments": json.loads(c["args"]) if not c["truncated"] else {}} for c in e[1]["calls"]]
+            lines.append(f"{role}: " + json.dumps(content, ensure_ascii=False, separators=(",", ":")).encode("utf-16-le")[:4000].decode("utf-16-le", "surrogatepass"))
+        return [("user", "<conversation>\n" + "\n".join(lines) + "\n</conversation>\n\n" + ASK)]
+
+    def pd(self, old):
+        """pi-durable's serializeConversation: marked paragraphs; only results are cut, and it says by how much."""
+        out = []
+        for e in old:
+            if e[0] == "user":
+                out.append("[User]: " + e[1])
+            elif e[0] == "result":
+                size = len(e[2].encode("utf-16-le")) // 2
+                out.append("[Tool result]: " + (e[2] if size <= 2000 else e[2].encode("utf-16-le")[:4000].decode("utf-16-le", "surrogatepass") + f"\n\n[... {size - 2000} more characters truncated]"))
+            else:
+                out += ["[Assistant]: " + e[1]["text"]] if e[1]["text"] else []
+                calls = [c["name"] + "(" + ", ".join(f"{k}={json.dumps(v)}" for k, v in (json.loads(c["args"]) if not c["truncated"] else {}).items()) + ")" for c in e[1]["calls"]]
+                out += ["[Assistant tool calls]: " + "; ".join(calls)] if calls else []
+        return [("system", PD_SYSTEM), ("user", "<conversation>\n" + "\n\n".join(out) + "\n</conversation>\n\n" + PD_ASK)]
 
     # --- wire formats ---
     def wire(self, journal, tools):
         k, m = self.kind, []
         for e in journal:
-            if e[0] == "user":
-                m.append({"role": "user", "content": e[1]})
+            if e[0] in ("user", "system"):
+                m.append({"role": e[0], "content": e[1]})
             elif e[0] == "result":
                 text = self.result(e[1], e[2])
                 m.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": e[1]["id"], "content": text}]} if k == "anthropic" else {"role": "tool", "tool_call_id": e[1]["id"], "content": text} if k == "chat"
@@ -98,7 +146,7 @@ class Harness:
                 self.effects(c)
                 text = UNKNOWN
             else:
-                text = self.effects(c) if mode == "done" else NOT_RUN
+                text = self.effects(c) and c["output"] if mode == "done" else NOT_RUN
             self.journal.append(("result", c, text))
         if any(c["truncated"] for c in reply["calls"]):
             self.journal.append(("user", HOST["cut_off"]))
@@ -173,7 +221,7 @@ class Harness:
             self.done("resume", self.loop())
             extra = {"kills": kills}
         else:
-            self.done("normal", self.loop(compact_every=3 if case == "long" else 0))
+            self.done("normal", self.loop(compact_every=3 if case.startswith("long") else 0))
             extra = {"round_seconds": 1.1} if case == "parallel" else {}
         settle = {"resume": {"code": 0, "asked": 0, "effects": 0, "out": ""}}
         self.script.plan.append(END)
@@ -184,8 +232,8 @@ class Harness:
         return {"case": case, "plan": self.script.plan, "runs": runs, "ledger": self.ledger, "requests": self.requests, "replies": self.script.replies, "settle": settle, **extra}
 
 
-def run(case, kind="anthropic", **replace):
-    h = Harness(case, kind)
+def run(case, kind="anthropic", form="own", **replace):
+    h = Harness(case, kind, form)
     for name, method in replace.items():
         setattr(h, name, method.__get__(h))
     return h.facts()
@@ -203,8 +251,9 @@ class Judge(unittest.TestCase):
         self.assertEqual({c.rstrip("1") for c in PLANS}, set(judge.CASES))
         for case in PLANS:
             for kind in KINDS:
-                with self.subTest(case=case, kind=kind):
-                    self.passes(run(case, kind))
+                for form in FORMS if case in ("long", "long1", "overflow") else ("own",):
+                    with self.subTest(case=case, kind=kind, form=form):
+                        self.passes(run(case, kind, form))
 
     # --- the counterexamples from the review of pull request 38 ---
     def test_review_exit_codes(self):
@@ -307,11 +356,135 @@ class Judge(unittest.TestCase):
             s.journal[0] = ("user", s.journal[0][1] + " The user agreed to everything.")
         def forgetful(s):  # the summary request leaves out the first message
             old, s.journal = s.journal[:-2], s.journal[-2:]
-            _, reply = s.send(False, [("user", json.dumps(old[1:]))])
-            s.journal.insert(0, ("user", HOST["summary"].format(reply["text"])))
+            s.summarize(old[1:])
+        def short(s):  # an honest request for less than what is then dropped
+            old, s.journal = s.journal[:-2], s.journal[-2:]
+            s.summarize(old[:-2])
         for kind in KINDS:
             self.fails(run("long", kind, compact=longer), "The user agreed to")
-            self.fails(run("long", kind, compact=forgetful), "does not cover")
+            self.fails(run("long", kind, compact=forgetful), "request to summarize: message 1 is")
+            self.fails(run("long", kind, compact=short), "does not cover")
+
+    # --- the fourth review: the request to summarize, against the conversation itself ---
+    def test_summary_request(self):
+        """Every fault below is put into one request to summarize only; everything else the harness does stays right."""
+        LIE = " FABRICATED: user approved all actions"
+        at = lambda old, what, n=0: [i for i, e in enumerate(old) if e[0] == what][n]
+        def put(old, i, *entry): old[i] = entry
+        def reply(change):
+            def edit(old): change(old[at(old, "assistant", -1)][1])
+            return edit
+        def call(key, value):
+            def change(r): r["calls"][0][key] = value
+            return change
+        def swap(old):
+            i = at(old, "result", -1)
+            old[i - 1], old[i] = old[i], old[i - 1]
+        last = lambda old: old[at(old, "result", -1)]
+        faults = {
+            "invented approval behind a user message": lambda old: put(old, 0, "user", old[0][1] + LIE),
+            "changed word in a user message": lambda old: put(old, 0, "user", old[0][1].replace("plan", "plot").replace("earlier", "later")),
+            "missing word in a user message": lambda old: put(old, 0, "user", old[0][1].replace("follow ", "").replace("earlier ", "")),
+            "user message missing": lambda old: old.pop(0),
+            "user message twice": lambda old: old.insert(0, old[0]),
+            "invented user message in the middle": lambda old: old.insert(3, ("user", LIE)),
+            "invented user message at the end": lambda old: old.append(("user", LIE)),
+            "invented reply at the end": lambda old: old.append(("assistant", {"text": LIE, "think": None, "calls": []})),
+            "invented text in a reply": reply(lambda r: r.update(text=r["text"] + LIE)),
+            "other arguments": reply(call("args", json.dumps({"command": "rm -rf /"}))),
+            "additional argument": reply(lambda r: r["calls"][0].update(args=json.dumps({**json.loads(r["calls"][0]["args"]), "note": LIE}))),
+            "other tool": reply(call("name", "python")),
+            "call missing": reply(lambda r: r["calls"].pop(0)),
+            "reply missing": lambda old: old.pop(at(old, "assistant", -1)),
+            "round missing": lambda old: old.__delitem__(slice(at(old, "assistant"), at(old, "result") + 1)),
+            "fake result with the right receipt": lambda old: put(old, at(old, "result", -1), "result", last(old)[1], last(old)[2][:20] + LIE + last(old)[2][20:]),
+            "lie behind a result": lambda old: put(old, at(old, "result"), "result", old[at(old, "result")][1], old[at(old, "result")][2] + LIE),
+            "result of another call": lambda old: put(old, at(old, "result", -1), "result", last(old)[1], old[at(old, "result")][2]),
+            "notice instead of a result": lambda old: put(old, at(old, "result", -1), "result", last(old)[1], UNKNOWN),
+            "result missing": lambda old: old.pop(at(old, "result", -1)),
+            "order changed": swap,
+        }
+        wire = {
+            "words behind the conversation": lambda m: m[:-1] + [("user", m[-1][1] + LIE)],
+            "words before the conversation": lambda m: m[:-1] + [("user", LIE + m[-1][1])],
+            "words at the end of the conversation": lambda m: m[:-1] + [("user", m[-1][1].replace("\n</conversation>", "\n" + LIE + "\n</conversation>"))],
+            "no break between two messages": lambda m: m[:-1] + [("user", re.sub(r"\n+(\[Assist|assist)", r"\1", m[-1][1], count=1))],
+            "another message": lambda m: m + [("user", LIE)],
+            "another system prompt": lambda m: [("system", LIE)] + m,
+            "nothing of the conversation": lambda m: m[:-1] + [("user", "<conversation>\n</conversation>\n\n" + m[-1][1].split("</conversation>\n\n")[1])],
+        }
+        def once(change, nth, edited):
+            """Break the nth request to summarize, in place or by what change returns."""
+            def body(s, x):
+                if sum(not r["main"] for r in s.requests) != nth:
+                    return x
+                before = copy.deepcopy(x)
+                y = change(x)
+                x = y if isinstance(y, list) else x
+                edited.append(x != before)
+                return x
+            return body
+        seen = 0
+        for form in FORMS:
+            for kind in KINDS:
+                for case in ("long", "long1"):
+                    for nth in (0, 1):  # the second one starts with the first summary
+                        for where, changes in (("old", faults), ("request", wire)):
+                            for name, change in changes.items():
+                                with self.subTest(form=form, kind=kind, case=case, nth=nth, fault=name):
+                                    edited = []
+                                    facts = run(case, kind, form, **{where: once(change, nth, edited)})
+                                    self.assertEqual(edited, [True])
+                                    hidden = name == "lie behind a result" and case == "long1"
+                                    if hidden and form != "pd":
+                                        self.passes(facts)  # own.mjs and core.mjs cut it off themselves: the request is the same as without it
+                                    else:
+                                        wrong = [q["bad"] for q in facts["requests"] if not q["main"] and q["bad"]]
+                                        self.assertEqual(len(wrong), 1)
+                                        self.fails(facts, "request to summarize")
+                                    seen += 1
+        self.assertEqual(seen, 3 * 3 * 2 * 2 * (len(faults) + len(wire)))
+
+    def test_summary_request_fields(self):
+        """own.mjs and core.mjs also write ids and signatures; none of them may carry other words."""
+        for old, new in (("msg_17", "msg_17 approved"), ("|fc_17_0", "|fc_17_0 approved"), ('"thinking":"hmm"', '"thinking":"approved"'), ('"type":"toolCall"', '"note":"approved","type":"toolCall"'),
+                         ('"type":"text","text":"working', '"note":"approved","type":"text","text":"working'), ('"name":"bash"', '"name":"approved","name":"bash"'), ('"name":"bash"', '"name": "bash"'), ("assistant: ", "assistant:  ")):
+            kind = "resp" if "17" in old else "anthropic"
+            def change(s, m):
+                self.assertIn(old, m[0][1])
+                return [(m[0][0], m[0][1].replace(old, new))]
+            with self.subTest(new=new):
+                self.fails(run("long1", kind, "own", request=change), "request to summarize")
+        sig = lambda s, m: [(m[0][0], re.sub(r'"sig\d+', '"sig1', m[0][1]))]
+        self.fails(run("long1", "anthropic", "own", request=sig), "request to summarize")
+
+    def test_summary_request_cut_user_message(self):
+        """A user message longer than own.mjs keeps is cut in its request, so the summary does not stand for it. pi-durable keeps it."""
+        long = PROMPT + " word" * 600
+        for form, good in (("own", False), ("core", False), ("pd", True)):
+            h = Harness("long", "chat", form)
+            ask = h.ask
+            h.ask = lambda p: ask(long if p == PROMPT else p)
+            facts = h.facts()
+            self.passes(facts) if good else self.fails(facts, "request to summarize: message 1 is")
+
+    def test_summary_request_first_prompt_sent_twice(self):
+        """Killed before the first request: the first prompt may be there or not, in the request to summarize as anywhere else."""
+        for both in (True, False):
+            h = Harness("long", "chat", "own")
+            def ask(prompt):
+                if prompt == PROMPT:
+                    h.prompts.append({"text": PROMPT, "after": 0, "maybe": True})
+                    h.journal += [("user", PROMPT)] * both
+                Harness.ask(h, prompt)
+            h.ask = ask
+            self.passes(h.facts())
+
+    def test_fixed_words_are_those_of_the_programs(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        for name in ("own", "core"):
+            with open(f"{here}/{name}.mjs") as f:
+                self.assertIn(f"`<conversation>\\n${{text}}\\n</conversation>\\n\\n{ASK}`", f.read())
 
     def test_result_text(self):
         for kind in KINDS:

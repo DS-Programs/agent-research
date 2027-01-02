@@ -2,6 +2,7 @@
 
 Script         what the fake model says next, and what it remembers of what it said
 check_history  one request against the whole conversation: every user message, reply, call and result, word for word
+check_summary  the same for a request to summarize, in the form each harness writes it; says how far that summary reaches
 reconcile      what the harness told the model about each call against the independent ledger
 verdict        one finished case; returns the list of problems, empty means pass
 
@@ -13,23 +14,26 @@ GOAL = "GOAL-7f3a"
 KEY = re.compile(r"key=([A-Za-z0-9_]+\.r\d+)(?!\d)")
 RECEIPT = re.compile(r"receipt-([A-Za-z0-9_]+\.r\d+)(?!\d)")
 TAG = re.compile(r"[.\[]r(\d+)(?!\d)")
-SUMMARY = re.compile(r"SUMMARY-s(\d+)(?!\d)")
 
 
 # The only words a harness may add by itself, all of them fixed. Anything else in a request must come from the person, the
 # model or a tool. summary: what goes around the model's summary; cut_off: said behind the result of a call that the output
-# limit cut off, or None; unknown, not_run: tool results of calls without a normal end.
+# limit cut off, or None; unknown, not_run: tool results of calls without a normal end. form: how the harness writes the
+# conversation into a request to summarize it, see written(); ask: SHA-256 of all other words in that request, see around().
 MAY = "Interrupted: this call may have run in part. It was not run again; check before repeating it."
 HOSTS = {
     "own": {"summary": "Summary of the earlier conversation:\n{}", "cut_off": None,
             "unknown": [MAY, "Cancelled while running; it may have run in part. aborted"],
-            "not_run": ["Not run: the output limit cut this call short. Send it again.", "Cancelled before it ran."]},
+            "not_run": ["Not run: the output limit cut this call short. Send it again.", "Cancelled before it ran."],
+            "form": "json", "ask": "389aaebfcbeea2dc64df4935bd18e5c42f6c82d4fcab8c61f34e57903e61ac14"},
     "core": {"summary": "Summary of the earlier conversation:\n{}", "cut_off": None, "unknown": [MAY, "aborted"],
-             "not_run": ["Interrupted before it ran.", 'Tool call "bash" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.']},
+             "not_run": ["Interrupted before it ran.", 'Tool call "bash" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.'],
+             "form": "json", "ask": "389aaebfcbeea2dc64df4935bd18e5c42f6c82d4fcab8c61f34e57903e61ac14", "blank": 'system: ""'},  # blank: its loop keeps empty system messages in the journal
     "pd": {"summary": "The conversation history before this point was compacted into the following summary:\n\n<summary>\n{}\n</summary>",
            "cut_off": "Your last call was cut off by the output limit and did not run. Send it again.",
            "unknown": [f"<harness>\n[error] Tool bash was {what}\n</harness>" for what in ("interrupted and may have partially run", "aborted")],
-           "not_run": ["Tool result unavailable: history ends before this call completed."]},
+           "not_run": ["Tool result unavailable: history ends before this call completed."],
+           "form": "text", "ask": "d933122bd3e3c70241da08d420379039afffe2e099b845fdd28f488c89ef926b"},
 }
 
 
@@ -95,6 +99,7 @@ class Script:
 
     def __init__(self, plan, host=HOSTS["own"]):
         self.plan, self.step, self.fault, self.replies, self.host, self.system = plan, 0, 0, [], host, None
+        self.shown = {}  # ("call" or "result", id) -> the text the model was first shown for it
 
     def find(self, cid, kind):
         """An id must come back as issued. Only another vendor's wire format may extend it, e.g. call_1_0 -> call_1_0_fc_9."""
@@ -115,7 +120,13 @@ class Script:
                 said[-1]["lost"], lost = True, said[-1]["n"]
                 self.step = said[-1]["step"]
                 self.fault = len(self.plan[self.step].get("faults", []))  # its faults have happened already
-        bad, told, trimmed = check_history(kind, flat, self, prompts, main)
+        if main:
+            bad, told, trimmed = check_history(kind, flat, self, prompts)
+            for i in flat if not bad else []:
+                if i["t"] in ("call", "result"):
+                    self.shown.setdefault((i["t"], self.find(i["id"], kind)[1]["id"]), i["text"])
+        else:
+            (bad, reach), told, trimmed = check_summary(flat, self, prompts), [], []
         step = self.plan[self.step] if self.step < len(self.plan) else {"text": "PLAN-END"}
         fault = None
         if main and not bad:
@@ -135,9 +146,7 @@ class Script:
             text = step.get("text", "")
             reply = {"text": f"{text} [r{n}]" if text else "", "think": f"sig{time.time_ns()}" if step.get("think") and kind == "anthropic" else None}
         else:
-            covered = {t for t in tags if t < n} | {t for s in SUMMARY.findall(raw) for t in self.covered(int(s))}
-            calls, reply = [], {"text": f"SUMMARY-s{n} of earlier work." + (f" {GOAL} kept." if GOAL in raw else ""), "think": None, "covered": sorted(covered),
-                                "prompts": sorted({p["text"] for p in prompts if p["text"] in raw} | {p for s in SUMMARY.findall(raw) for p in self.replies[int(s) - 1].get("prompts", ())})}
+            calls, reply = [], {"text": f"SUMMARY-s{n} of earlier work." + (f" {GOAL} kept." if GOAL in raw else ""), "think": None, "reach": reach}
         cut_tail = step.get("truncate_tail", 0) if main else 0
         reply.update(n=n, kind=kind, main=main, step=self.step if main else None, delivered=fault != "cut", received=False, lost=False, calls=[])
         for i, (name, args) in enumerate(calls):
@@ -148,9 +157,6 @@ class Script:
         if main and fault in (None, "hold"):
             self.step, self.fault = self.step + 1, 0
         return row, reply
-
-    def covered(self, n):
-        return set(self.replies[n - 1].get("covered", ())) if 0 < n <= len(self.replies) else set()
 
 
 def same_args(call, text):
@@ -216,12 +222,12 @@ def compare(kind, flat, script, prompts):
     trimmed = []
     if summary:
         seen = seen[1:]
-        dropped, want = want[: len(want) - len(seen)], want[len(want) - len(seen):]
-        trimmed = sorted({n for _, n, _ in dropped if n})
-        lost = set(trimmed) - script.covered(summary["n"])
-        words = [e[1] for e, n, maybe in dropped if e[0] == "user" and n is None and e[1] not in summary["prompts"]]
-        if lost or words:
-            return [f"the summary does not cover what it replaced: replies {sorted(lost)}, user messages {words}"], trimmed
+        cut = max(len(want) - len(seen), 0)
+        trimmed = sorted({n for _, n, _ in want[:cut] if n})
+        if cut > summary["reach"]:
+            lost = want[summary["reach"]:cut]
+            return [f"the summary does not cover what it replaced: replies {sorted({n for _, n, _ in lost if n})}, user messages {[e[1] for e, n, _ in lost if e[0] == 'user' and n is None]}"], trimmed
+        want = want[cut:]
     else:
         extra = len(want) - len(seen)
         for i in [i for i, (_, _, maybe) in enumerate(want) if maybe][: max(extra, 0)][::-1]:
@@ -233,7 +239,99 @@ def compare(kind, flat, script, prompts):
     return [], trimmed
 
 
-def check_history(kind, flat, script, prompts=(), main=True):
+def js(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))  # as JSON.stringify writes it
+
+
+def front(text, size=2000):
+    """The first characters, counted as JavaScript counts them, and how many were left out."""
+    units = text.encode("utf-16-le", "surrogatepass")
+    return units[: 2 * size].decode("utf-16-le", "surrogatepass"), max(len(units) // 2 - size, 0)
+
+
+def around(flat, tail):
+    """All words of a request to summarize that are not the conversation: its system prompt and what follows the conversation."""
+    return hashlib.sha256(js([[i["text"] for i in flat if i["role"] in ("system", "developer")], tail]).encode()).hexdigest()
+
+
+def written(script, entry, n, rest):
+    """The ways one entry of conversation() may stand at the front of rest. n is the number of its reply.
+    json (own, core): role: JSON, cut after 2,000 characters. text (pi-durable): [User]: words, and only results are cut.
+    Only a tool result may be cut: a user message or a reply that does not fit is then missing from the summary."""
+    (what, *more), json_form = entry, script.host["form"] == "json"
+    if what == "user":
+        return [f"[User]: {more[0]}"] if not json_form else [f"user: {js(more[0])}"] if not front(js(more[0]))[1] else []
+    calls = {c["id"]: c for c in script.replies[n - 1]["calls"]}
+    if what == "result":
+        known = script.shown.get(("result", more[0]))  # what the model was told before; else the output or a known notice
+        texts = [known] if known is not None else [calls[more[0]]["output"] or ""] + script.host["unknown"] + script.host["not_run"]
+        if json_form:
+            return ["toolResult: " + front(js([{"type": "text", "text": t}]))[0] for t in texts]
+        return ["[Tool result]: " + a + (f"\n\n[... {left} more characters truncated]" if left else "") for a, left in map(front, texts)]
+    args = {i: script.shown.get(("call", i), None if c["truncated"] else c["args"]) for i, c in calls.items()}
+    if None in args.values():
+        return []  # cut off by the output limit, and no request has shown yet what the harness made of it
+    args = {i: json.loads(a) for i, a in args.items()}
+    if not json_form:
+        said = [f"[Assistant]: {v}" for t, v in more[0] if t == "text"]
+        asked = "; ".join(f"{calls[i]['name']}({', '.join(f'{k}={js(v)}' for k, v in a.items())})" for i, a in args.items())
+        return ["\n\n".join(said + [f"[Assistant tool calls]: {asked}"] * bool(asked))]
+    # This form holds ids and signatures of the wire format, so the line is read and every field of it is checked.
+    line, seen = rest.split("\n", 1)[0], []
+    try:
+        parts = json.loads(line.removeprefix("assistant: "))
+        for p in parts:
+            if p["type"] == "text":
+                good = set(p) <= {"type", "text", "textSignature"} and re.fullmatch(r'(\{"v":1,"id":"msg_\d+"\})?', p.get("textSignature", ""))
+                seen += [("text", p["text"])] if p["text"] else []
+            elif p["type"] == "toolCall":
+                cid, _, item = p["id"].partition("|")
+                good = p == {"type": "toolCall", "id": p["id"], "name": calls[cid]["name"], "arguments": args[cid]} and re.fullmatch(r"(fc_[0-9_]+)?", item)
+                seen.append(("call", cid))
+            else:
+                good = p == {"type": "thinking", "thinking": "hmm", "thinkingSignature": script.replies[n - 1]["think"]}
+            if not good:
+                return []
+    except (ValueError, KeyError, TypeError):
+        return []
+    return [line] if line == "assistant: " + js(parts) and seen == more[0] else []  # as written: no field twice, nothing between
+
+
+def check_summary(flat, script, prompts=()):
+    """A request to summarize has to hold the conversation from its front, word for word and without a gap, or an earlier summary
+    and then what follows the reach of that one, and no other words than the harness's own fixed ones.
+    Returns (problems, reach: how many entries of conversation() the summary stands for)."""
+    asked = [i for i in flat if i["role"] not in ("system", "developer")]
+    head, foot, gap = "<conversation>\n", "\n</conversation>\n\n", "\n" if script.host["form"] == "json" else "\n\n"
+    if [(i["t"], i["role"]) for i in asked] != [("text", "user")] or not asked[0]["text"].startswith(head):
+        return ["request to summarize: it is not one user message that starts with the conversation"], 0
+    want, blank = conversation(script, prompts), script.host.get("blank")
+    older = [(("user", script.host["summary"].format(r["text"])), r["n"], r["reach"]) for r in script.replies if not r["main"]]
+    ended = lambda text: text.startswith(foot) and around(flat, text[len(foot):]) == script.host["ask"]
+
+    def follow(reach):
+        rest, count = gap + asked[0]["text"][len(head):], 0
+        while not (count and ended(rest)) or reach < len(want) and want[reach][0][0] == "result":  # never between a call and its result
+            rest = rest.removeprefix(gap)
+            while blank and rest.startswith(blank + gap):
+                rest = rest[len(blank + gap):]
+            following = [(e, n, reach + 1) for e, n, _ in want[reach:reach + 1]]
+            for entry, n, to in following if count else older + following:
+                hit = [w for w in written(script, entry, n, rest) if rest.startswith(w) and (rest[len(w):].startswith(gap) or ended(rest[len(w):]))]
+                if hit:
+                    rest, reach, count = rest[len(hit[0]):], to, count + 1
+                    break
+            else:
+                return [f"request to summarize: message {count + 1} is {rest[:110]!r}, it should be {str(following[0][0] if following else 'nothing')[:110]}"], 0
+        return [], reach
+
+    # a prompt may be missing at the very front if its process was killed before anything showed that it was saved
+    skips = [i for i in range(len(want) + 1) if all(maybe for *_, maybe in want[:i])]
+    tries = [follow(i) for i in skips]
+    return next((t for t in tries if not t[0]), tries[0])
+
+
+def check_history(kind, flat, script, prompts=()):
     """Returns (problems, what each result told the model, numbers of the replies that a summary now stands for)."""
     bad, told, open_calls = [], [], []
     for it in flat:
@@ -275,8 +373,6 @@ def check_history(kind, flat, script, prompts=(), main=True):
             open_calls = []
     if open_calls:
         bad.append(f"call without result {open_calls}")
-    if not main:
-        return bad, told, []
 
     system = [i["text"] for i in flat if i["role"] in ("system", "developer")]
     if script.system is None:
