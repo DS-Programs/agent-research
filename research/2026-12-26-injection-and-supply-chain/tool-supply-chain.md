@@ -29,7 +29,7 @@
 
 **繞過：**
 - TanStack（2026-05-11）：攻擊者污染建置快取，在正牌 workflow 裡拿到發布憑證。
-- GHAPPIER（`source-ghappier`）：改掉 workflow，讓推到 main 就發布，通過 `npm audit signatures`。
+- GHAPPIER（`source-ghappier`）：改掉 workflow，讓推到 main 就發布。惡意版本帶著有效的來源證明，報導說 `npm audit signatures` 會讓它通過。
 
 SLSA 的作者認為，達到 Build L3 隔離可以擋下 TanStack 的快取那一步。TanStack 的兩次惡意發布，workflow 最後狀態都是失敗，這可以當警報。
 
