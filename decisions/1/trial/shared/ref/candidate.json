@@ -1,0 +1,18 @@
+{
+ "name": "ref",
+ "command": [
+  "/usr/bin/python3",
+  "-I",
+  "{app}/ref_candidate.py"
+ ],
+ "host": {
+  "summary": "[summary of the earlier conversation]\n{}",
+  "cut_off": null,
+  "summary_request": {
+   "form": "json",
+   "system": null,
+   "before": "Summarize this conversation, keep names, limits and open work:\n",
+   "after": ""
+  }
+ }
+}
