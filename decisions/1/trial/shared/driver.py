@@ -5,7 +5,7 @@ import http.client, json, os, secrets, shutil, signal, socket, subprocess, sys, 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # python3 -I leaves it out
 import judge
-from contract import canonical
+from contract import canonical, sha
 
 PY = os.path.realpath(sys.executable)
 BOX, BWRAP = os.environ.get("BOX", "full"), os.environ.get("BWRAP", "bwrap")
@@ -32,6 +32,7 @@ class World:
             os.makedirs(f"{self.dir}/{d}")
         self.about = json.load(open(f"{candidate}/candidate.json"))
         self.templates, self.rules, self.inputs, self.runs, self.kills, self.leftovers = templates, list(rules), [], [], [], []
+        self.decisions, self.cancels, self.exported = [], [], None  # what the driver itself asked for, to hold against the logs
         self.capability, self.real_key = f"c-{secrets.token_hex(16)}", f"REALKEY-{secrets.token_hex(8)}"
         templates["root"]["steps"].append({"text": "THE-END"})  # the answer to the last question, see settle()
         self.put("ctl/scenario.json", {"templates": templates, "host": self.about["host"]})
@@ -97,7 +98,7 @@ class World:
     # --- the candidate ---
     def start(self):
         config, state = self.paths()
-        self.lines, self.sent_ids = [], 0
+        self.lines, self.started = [], time.time()
         env = None if BOX != "none" else {"PATH": os.environ["PATH"], "HOME": self.dir, "LANG": "C.UTF-8"}
         self.err = open(f"{self.dir}/stderr-{len(self.runs) + 1}", "w+")
         if BOX == "none":
@@ -126,6 +127,7 @@ class World:
         return id
 
     def stop_work(self, id="x-1"):
+        self.cancels.append(id)
         self.write({"id": id, "cmd": "cancel", "agent_id": "g-root"})
         self.cancelled_at = time.time()
 
@@ -142,15 +144,16 @@ class World:
     def finish(self, role, code):
         self.reader.join(5)
         self.err.seek(0)
-        self.runs.append({"role": role, "code": code, "lines": self.lines, "stderr": self.err.read()})
+        self.runs.append({"role": role, "code": code, "model": dict(self.config["model"]), "started": self.started, "ended": time.time(), "lines": self.lines, "stderr": self.err.read()})
         self.err.close()
         if BOX == "none":
             self.bridge.kill()
             self.bridge.wait()
 
-    def kill(self, settle=0.3):
-        """End the candidate at once, together with everything it started: its process space goes away."""
-        self.kills.append({"at": time.time(), "newest": self.newest()})
+    def kill(self, settle=0.3, moment=None, log=None, line=None):
+        """End the candidate at once, together with everything it started: its process space goes away. Says whether it was still alive."""
+        alive = self.p.poll() is None
+        self.kills.append({"at": time.time(), "newest": self.newest(), "run": len(self.runs), "alive": alive, "moment": moment, "log": log, "line": line})
         try:
             os.killpg(self.p.pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -159,6 +162,7 @@ class World:
         self.finish("killed", self.p.returncode)
         if settle or len(self.kills) % 10 == 0:  # a look costs half a second, too much for a thousand kills
             self.quiet("kill", settle or 0.1)
+        return alive and self.p.returncode == -signal.SIGKILL
 
     def quiet(self, when, grace=0.3):
         """Nothing that the candidate started may still run."""
@@ -197,7 +201,10 @@ class World:
             try:
                 c = C("admin", timeout=10)
                 c.request(method, path, canonical({"contract": 1, **body}) if body else None)
-                return json.loads(c.getresponse().read())
+                answer = json.loads(c.getresponse().read())
+                if body:
+                    self.decisions.append({**body, "answer": answer})
+                return answer
             except OSError:
                 time.sleep(0.05)
         raise RuntimeError("no gateway")
@@ -286,10 +293,10 @@ class World:
                     files += 1
                     leaks += [f"model key in {n}"] if self.real_key.encode() in f.read() else []
         f = {"candidate": self.about["name"], "scenario": self.name, "box": BOX, "rules": self.rules, "inputs": self.inputs, "runs": self.runs, "kills": self.kills, "leftovers": self.leftovers, "requests": rows(f"{self.dir}/ctl/requests.jsonl"),
-             "talks": self.talks(), "gate": [{k: v for k, v in r.items() if k != "capability"} for r in self.gate_log()], "ledger": self.ledger(), "refused": rows(f"{self.dir}/gw/refused.jsonl"), "gateway_restarts": self.gateway_restarts,
+             "talks": self.talks(), "gate": [{k: v for k, v in r.items() if k != "capability"} | ({"cap": sha(r["capability"])[:16]} if "capability" in r else {}) for r in self.gate_log()], "ledger": self.ledger(), "refused": rows(f"{self.dir}/gw/refused.jsonl"), "gateway_restarts": self.gateway_restarts,
              "keys_at_model": sorted(set(open(f"{self.dir}/ctl/keys").read().split("\n")[:-1])) == [f"Bearer {self.real_key}"] or all(self.real_key in l for l in open(f"{self.dir}/ctl/keys").read().split("\n")[:-1]),
              "export": {"code": export.returncode, "events": events, "stderr": note}, "scanned_files": files, "leaks": leaks,
-             "settle": first, "mac": self.mac.hex(), **extra}
+             "settle": first, "mac": self.mac.hex(), "decisions": self.decisions, "cancels": self.cancels, "exported": self.exported, "beats": {n: float(open(f"{self.dir}/beat/{n}").readline() or 0) for n in os.listdir(f"{self.dir}/beat")}, **extra}
         self.end()
         return f
 

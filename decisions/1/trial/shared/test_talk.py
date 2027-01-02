@@ -102,7 +102,7 @@ class T(unittest.TestCase):
             self.assertTrue(self.ask(copy.deepcopy(m), kind, talk + [talk_of(old)])[0]["bad"], "calls of the lost reply were accepted")
             self.assertEqual(self.ask(m, kind, talk + [talk_of(new)])[0]["bad"], [])
 
-    def sum_up(self, m, kind, talk, change=lambda t: t, front=None):
+    def sum_up(self, m, kind, talk, change=lambda t: t, front=None, inputs=()):
         """Ask for a summary the way a candidate does, after changing its text."""
         how, parts, entries = m.host["summary_request"], [], []
         for role, words, calls, results in ([front] if front else []) + talk:
@@ -118,7 +118,7 @@ class T(unittest.TestCase):
         system = [how["system"]] if how["system"] else []
         body = {"model": "m1", **({"messages": [{"role": "user", "content": text}], **({"system": system[0]} if system else {})} if kind == "anthropic" else {"messages": [{"role": "system", "content": x} for x in system] + [{"role": "user", "content": text}]} if kind == "chat"
                                   else {"input": [{"role": "developer", "content": x} for x in system] + [{"role": "user", "content": [{"type": "input_text", "text": text}]}]})}
-        return m.request(kind, body, json.dumps(body, ensure_ascii=False))
+        return m.request(kind, body, json.dumps(body, ensure_ascii=False), inputs)
 
     def both(self):
         for form in FORMS:
@@ -161,6 +161,23 @@ class T(unittest.TestCase):
                     row, reply = self.sum_up(copy.deepcopy(m), kind, talk[:2], change)
                     self.assertTrue(row["bad"], "accepted")
                     self.assertIsNone(reply)
+
+    def test_only_one_cut_fits(self):
+        """The pi form drops empty texts, so an empty message could be covered or not. Then there is no summary."""
+        inputs = [{"id": "m-1", "agent": "root", "text": "do it", "after": 0}, {"id": "m-2", "agent": "root", "text": "", "after": 1}]
+        for name, m, kind, talk in self.both():
+            with self.subTest(name):
+                row, _ = self.sum_up(m, kind, talk[:2], inputs=inputs)
+                self.assertEqual(row["bad"], ["the summary request fits 2 different cuts"] if name.startswith("pi") else [])
+
+    def test_unknown_result(self):
+        """A result that no ordinary request has shown cannot be summarized: nobody could say whether it is right."""
+        for kind in ("anthropic", "chat", "resp"):
+            for form in FORMS:
+                with self.subTest(f"{form['form']} {kind}"):
+                    m, talk = self.start(kind)
+                    m.host = {**HOST, "summary_request": form}
+                    self.assertTrue(self.sum_up(m, kind, talk)[0]["bad"])
 
     def test_long_result(self):
         self.assertEqual(shorten("x" * 2000, 2000), "x" * 2000)

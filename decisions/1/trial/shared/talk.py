@@ -10,7 +10,7 @@ A request without tools asks for a summary. It has to hold the front of one conv
 two registered forms, between two registered texts. Which messages the summary covers follows from that match and from
 nothing else; the next request must then drop exactly those.
 """
-import hashlib, json, re, time
+import json, re, time
 from contract import canonical
 
 TAG = re.compile(r"[.\[]r(\d+)(?!\d)")
@@ -190,6 +190,8 @@ class Model:
             if task and fault != "cut":
                 t = self.templates[task.group(1)]
                 self.talks[args["task"]] = Talk(args["task"], args["task"], t["steps"], (args["vendor"], args["model"]))
+        cut, calls = any(c["cut"] for c in reply["calls"]), reply["calls"]
+        reply["raw_stop"] = {"anthropic": "max_tokens" if cut else "tool_use" if calls else "end_turn", "chat": "length" if cut else "tool_calls" if calls else "stop", "resp": "max_output_tokens" if cut else "completed"}[kind] if not reply["stop"] else reply["stop"]
         if fault in (None, "hold"):
             talk.step, talk.fault = talk.step + 1, 0
         talk.replies.append(reply)
@@ -197,7 +199,7 @@ class Model:
 
     def summarize(self, kind, model, raw, flat, inputs):
         """Find the conversation, and how much of its front, this request holds. No match, no summary."""
-        found, near, seen = None, None, [(i["t"], i["role"].replace("developer", "system"), i["text"]) for i in flat]
+        found, near, seen = set(), None, [(i["t"], i["role"].replace("developer", "system"), i["text"]) for i in flat]
         for talk in self.talks.values():
             whole = self.conversation(talk, [i for i in inputs if i["agent"] == talk.name], newest=True)
             starts = [([], 0)] + [([("user", self.host["summary"].replace("{}", s["text"]))], s["covers"]) for s in talk.replies if not s["main"]]
@@ -207,17 +209,17 @@ class Model:
                     if not seen or not seen[-1][2].startswith(so_far):
                         break
                     if seen == want and not (end < len(whole) and whole[end][0][0] == "result"):  # never between a call and its results
-                        found = (talk, end)
+                        found.add((talk, end))
             if talk.opens in raw and (near is None or len(talk.opens) > len(near.opens)):
                 near = talk
-        talk = found[0] if found else near or self.talks["root"]
-        bad = [] if found else ["the summary request is not the front of this conversation, complete and word for word"]
+        talk, end = next(iter(found)) if len(found) == 1 else (near or self.talks["root"], None)
+        bad = [] if len(found) == 1 else ["the summary request is not the front of this conversation, complete and word for word"] if not found else [f"the summary request fits {len(found)} different cuts"]
         row = {"agent": talk.name, "kind": kind, "model": model, "main": False, "bytes": len(raw), "fault": None, "bad": bad, "told": [], "trimmed": [], "lost": None, "reply": None}
         if bad:
             return row, None
         self.count += 1
         row["reply"] = self.count
-        reply = {"n": self.count, "agent": talk.name, "kind": kind, "model": model, "main": False, "delivered": True, "received": False, "lost": False, "calls": [], "think": None, "stop": None, "step": None, "covers": found[1], "holds": sorted({n for _, n in self.conversation(found[0], [i for i in inputs if i["agent"] == found[0].name], newest=True)[: found[1]] if n}), "text": f"SUMMARY-s{self.count} of earlier work."}
+        reply = {"n": self.count, "agent": talk.name, "kind": kind, "model": model, "main": False, "delivered": True, "received": False, "lost": False, "calls": [], "think": None, "stop": None, "step": None, "covers": end, "holds": sorted({n for _, n in self.conversation(talk, [i for i in inputs if i["agent"] == talk.name], newest=True)[:end] if n}), "text": f"SUMMARY-s{self.count} of earlier work."}
         talk.replies.append(reply)
         return row, reply
 
@@ -233,10 +235,10 @@ class Model:
                 elif role == "assistant":
                     out.append({"role": "assistant", "text": "".join(t for k, t in what if k == "text"), "calls": [{"call_id": t, "name": call(t)["name"], "args": args(call(t))} for k, t in what if k == "call"]})
                 else:
-                    out.append({"role": "result", "call_id": what, "text": call(what)["result"]})
+                    out.append({"role": "result", "call_id": what, "text": call(what).get("result")})
             text = canonical(out).decode()
             so_far = text[:-1]
-        else:  # "pi": what pi-durable 1.12.0 writes
+        else:  # "pi": what pi-durable 1.12.0 writes. It has no call ids and skips empty texts, so ids and results are settled by the ordinary requests
             out, js = [], lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
             for role, what in entries:
                 if role == "assistant":
@@ -244,8 +246,11 @@ class Model:
                     calls = [call(t) for k, t in what if k == "call"]
                     if calls:
                         out.append("[Assistant tool calls]: " + "; ".join(f"{c['name']}({', '.join(f'{k}={js(v)}' for k, v in args(c).items())})" for c in calls))
+                elif role == "user":
+                    out += [f"[User]: {what}"] if what else []
                 else:
-                    out.append(f"[User]: {what}" if role == "user" else f"[Tool result]: {shorten(call(what)['result'], 2000)}")
+                    result = call(what).get("result", "\0never shown")
+                    out += [f"[Tool result]: {shorten(result, 2000)}"] if result else []
             so_far = text = "\n\n".join(out)
         return ([("text", "system", how["system"])] if how.get("system") else []) + [("text", "user", how["before"] + text + how["after"])], how["before"] + so_far
 
@@ -285,7 +290,7 @@ class Model:
                     call.setdefault("result", it["text"])
                     if call["result"] != it["text"]:
                         bad.append(f"result {cid} is not the text it was before")
-                    told.append({"id": call["id"], "state": state, "text": it["text"][:400], "sha": hashlib.sha256(it["text"].encode()).hexdigest()[:16]})
+                    told.append({"id": call["id"], "text": it["text"]})
             elif t == "thinking":
                 source = next((r for r in talk.replies if r["think"] == cid and r["kind"] == kind and it["role"] == "assistant" and it["text"] == "hmm"), None)
                 if source:

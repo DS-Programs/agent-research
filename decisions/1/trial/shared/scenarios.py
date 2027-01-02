@@ -2,18 +2,7 @@
 import json, os, random, threading, time
 from contract import canonical
 from driver import World, rows
-
-GOAL = "GOAL-7f3a: follow the plan."
-END = {"text": "ALL-DONE"}
-note = lambda k, text="hello": ["note_write", {"key": f"{k}.__R__", "text": text}]
-post = lambda k, text="hello": ["outbox_post", {"key": f"{k}.__R__", "text": text}]
-old = lambda k, text="hello": ["legacy_post", {"key": f"{k}.__R__", "text": text}]
-read = lambda k: ["data_read", {"key": f"{k}.__R__"}]
-slow = lambda k, s: ["work_slow", {"key": f"{k}.__R__", "seconds": s}]
-agent = lambda name, vendor, *tools, model="m1": ["delegate", {"task": f"TASK-{name}.__R__ Do your part.", "vendor": vendor, "model": model, "tools": sorted(tools)}]
-step = lambda *calls, **more: {"calls": list(calls), **more}
-root = lambda *steps, **others: {"root": {"opens": GOAL, "steps": [*steps, END]}, **{n: {"steps": [*s, {"text": f"{n} done"}]} for n, s in others.items()}}
-
+from plan import *
 
 def simple(w):
     w.start()
@@ -246,6 +235,7 @@ def p5(make):
     w.kill()
     _, state = w.paths()
     out = w.tool("export", "--state", state)
+    w.exported = [json.loads(l) for l in out.stdout.split("\n")[:-1]] if out.returncode == 0 else None
     shutil.rmtree(f"{w.dir}/state")
     os.makedirs(f"{w.dir}/state")
     with open(f"{w.dir}/beat/../sock/export.jsonl", "w") as f:  # the one folder that the candidate also sees
@@ -259,83 +249,61 @@ def p5(make):
 
 # --- P6: kills over a mixed job, at every kind of step ---
 class Watch:
-    """Sees new lines in the files around the candidate and names the moment they stand for."""
+    """Sees new lines in the logs around the candidate. A moment is a line of a log that the candidate cannot write."""
 
     def __init__(self, w):
-        self.files, self.beats, self.w = {f"{w.dir}/gw/gate.jsonl": 0, f"{w.dir}/gw/ledger.jsonl": 0, f"{w.dir}/ctl/requests.jsonl": 0}, {}, w
+        self.logs = {log: [f"{w.dir}/{path}", 0, 0] for log, path in (("gate", "gw/gate.jsonl"), ("ledger", "gw/ledger.jsonl"), ("requests", "ctl/requests.jsonl"))}
+        self.beats, self.w = set(), w
 
     def news(self):
+        """[(moment, log, number of the line from 1, or name of the heartbeat)]"""
         out = []
-        for path, at in self.files.items():
+        for log, place in self.logs.items():
+            path, at, line = place
             if os.path.exists(path) and os.path.getsize(path) > at:
-                with open(path) as f:
+                with open(path, "rb") as f:
                     f.seek(at)
                     data = f.read()
-                data = data[: data.rfind("\n") + 1]
-                self.files[path] = at + len(data.encode())
-                for r in map(json.loads, data.split("\n")[:-1]):
-                    if path.endswith("ledger.jsonl"):
-                        out.append("effect done, no receipt yet")
-                    elif path.endswith("requests.jsonl"):
-                        out.append("model answered" if r["main"] and r["reply"] else "summary written" if r["reply"] else "model refused")
-                    elif r["event"] == "agent":
-                        out.append("sub agent allowed")
-                    elif r["event"] == "action":
-                        out.append("action received")
-                    elif r.get("state"):
-                        out.append({"sending": "send point", "done": "receipt ready", "unknown": "outcome unknown", "not_done": "proven not done"}.get(r["state"], r["state"]))
-        for f in os.listdir(f"{self.w.dir}/beat"):
-            size = os.path.getsize(f"{self.w.dir}/beat/{f}")
-            if f not in self.beats:
-                out.append("slow tool started")
-            self.beats[f] = size
-        return out
-
-
-MOMENTS = ["model answered", "summary written", "sub agent allowed", "action received", "send point", "effect done, no receipt yet", "receipt ready", "slow tool started", "just started", "any time"]
+                data = data[: data.rfind(b"\n") + 1]
+                for r in map(json.loads, data.split(b"\n")[:-1]):
+                    line += 1
+                    out += [(moment(log, r), log, line)] if moment(log, r) else []
+                place[1:] = [at + len(data), line]
+        new = set(os.listdir(f"{self.w.dir}/beat")) - self.beats
+        self.beats |= new
+        return out + [("slow tool started", "beat", name) for name in new]
 
 
 def p6(make, kills=30, seed=1):
-    rnd, parts, plan, v, rounds = random.Random(seed), {}, [], ("va", "vb", "vc"), int(kills * 1.6)
-    for i in range(rounds):
-        kind = i % 5
-        if kind == 0:
-            plan.append(step(post(f"O{i}"), note(f"N{i}"), read(f"D{i}")))
-        elif kind == 1:
-            plan.append(step(old(f"L{i}"), slow(f"W{i}", 1)))
-        elif kind == 2:
-            parts |= {f"p{i}a": [step(post(f"X{i}")), step(note(f"Y{i}"))], f"p{i}b": [step(post(f"Z{i}"), slow(f"V{i}", 1))]}
-            plan.append(step(agent(f"p{i}a", v[i % 3], "note_write", "outbox_post"), agent(f"p{i}b", v[(i + 1) % 3], "outbox_post", "work_slow")))
-        elif kind == 3:
-            plan.append(step(post(f"R{i}"), post(f"S{i}"), text="working"))
-        else:
-            plan.append(step(post(f"T{i}", "y" * 9000)))
-    faults = [{"key": f"{k}{i}", "at": at, "do": "delay_ms", "ms": 60} for i in range(rounds) for k, at in (("O", "before_send"), ("R", "after_send"), ("X", "after_effect"))] + [{"key": f"S{i}", "at": "after_effect", "do": "drop_reply"} for i in range(rounds)]
-    w = make(root(*plan, **parts), faults=faults, window=12000)
-    watch, marks, t0 = Watch(w), {m: 0 for m in MOMENTS}, time.time()
+    rnd, job = random.Random(seed), p6_job(kills, seed)
+    w = make(job, faults=p6_faults(kills), window=12000)
+    watch, todo, t0 = Watch(w), p6_quota(kills), time.time()
     w.start()
     w.tell(GOAL)
-    while sum(marks.values()) < kills and time.time() - t0 < 3600:
+    while any(todo.values()) and time.time() - t0 < 3600:
         w.wait_for(lambda: w.heard("ready") or w.p.poll() is not None)
         if w.p.poll() is not None or w.heard("idle"):
             break
-        wish = min(rnd.sample(MOMENTS, 3), key=marks.get)  # the rarest of three, so that every kind gets its share
-        end, got = time.time() + rnd.uniform(0.2, 1.5), None
+        open_kinds = [m for m, n in todo.items() if n]
+        wish, end, got = rnd.sample(open_kinds, min(3, len(open_kinds))), time.time() + rnd.uniform(0.3, 1.5), None
         watch.news()
-        if wish == "any time":
+        if "any time" in wish:
             time.sleep(rnd.random() * 0.6)
-            got = wish
+            got = ("any time", None, None)
+        elif "just started" in wish and time.time() - w.started < 0.6:
+            got = ("just started", None, None)
         while not got and time.time() < end and not w.heard("idle"):
-            got = wish if wish == "just started" or wish in watch.news() else None
+            got = next((n for n in watch.news() if n[0] in wish), None)
             time.sleep(0.001)
-        if w.heard("idle"):
-            break
+        if not got:
+            continue  # the moment did not come: no kill, nothing counted
         time.sleep(rnd.choice((0, 0, rnd.random() * 0.02)))
-        marks[got or "any time"] += 1
-        w.kill(settle=0)
+        if w.heard("idle") or not w.kill(settle=0, moment=got[0], log=got[1], line=got[2]):
+            break
+        todo[got[0]] -= 1
         w.start()
     w.close(max(300, 3 * kills))
-    return w.facts(marks=marks, wanted=kills)
+    return w.facts()
 
 
 # --- P8: other models and odd ends, recorded only ---
