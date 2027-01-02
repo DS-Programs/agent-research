@@ -6,7 +6,8 @@
 |---|---|---|---|
 | `source-camel` | [Defeating Prompt Injections by Design (CaMeL)](https://arxiv.org/abs/2503.18813v2) | arXiv v2 | 2025-06-24 |
 | `source-fides` | [Securing AI Agents with Information-Flow Control (FIDES)](https://arxiv.org/abs/2505.23643v2) | arXiv v2 (read through the unversioned HTML page) | 2025-09-03 |
-| `source-attacker-second` | [The Attacker Moves Second](https://www.usenix.org/system/files/usenixsecurity26-nasr.pdf) | USENIX Security 2026 paper; arXiv:2510.09023v1 also read | 沒記錄 |
+| `source-attacker-second` | [The Attacker Moves Second](https://www.usenix.org/system/files/usenixsecurity26-nasr.pdf) | USENIX Security 2026 paper; its Table 7 is not the one of arXiv v1 | 沒記錄 |
+| `source-attacker-second-arxiv` | [The Attacker Moves Second: Stronger Adaptive Attacks Bypass Defenses Against LLM Jailbreaks and Prompt Injections](https://arxiv.org/abs/2510.09023v1) | arXiv v1 (the only version as of 2026-12-31) | 2025-10-10 |
 | `source-oob-eval` | [Adaptive Evaluation of Out-of-Band Defenses Against Prompt Injection in LLM Agents](https://arxiv.org/abs/2606.26479v1) | arXiv v1 | 2026-06-25 |
 | `source-adi` | [Agent Data Injection Attacks are Realistic Threats to AI Agents](https://arxiv.org/abs/2607.05120v1) | arXiv v1 | 2026-07-06 |
 | `source-autodojo` | [AutoDojo: A Generative Benchmark for Evaluating Prompt Injection Defenses in LLM Agents](https://arxiv.org/abs/2606.15057v3) | arXiv v3 (latest when the read copy was stored, 2026-10-06) | 2026-09-28 |
@@ -47,7 +48,7 @@
 | `source-mcp-annotations` | [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/) | web page as stored 2026-12-25 | 2026-03-16 |
 | `source-mcp-bestpractice` | [MCP Security Best Practices](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices.md) | specification 2025-11-25 | 沒記錄 |
 | `source-slsa-tanstack` | [Mini Shai-Hulud: what SLSA can and cannot do](https://slsa.dev/blog/2026/05/mini-shai-hulud-what-slsa-can-and-cannot-do) | web page as accessed 2026-12-26 | 2026-05-15 |
-| `source-ghappier` | [Attackers Abuse npm Trusted Publishing in GHAPPIER Campaign](https://www.infosecurity-magazine.com/news/attackers-abuse-npm-trusted/) | news report of CloudSEK research, stored copy undated | 沒記錄 |
+| `source-ghappier` | [Attackers Abuse npm Trusted Publishing in GHAPPIER Campaign](https://www.infosecurity-magazine.com/news/attackers-abuse-npm-trusted/) | news report of CloudSEK research, page as read 2026-12-31 | 2026-09-21 |
 | `source-etdi` | [ETDI: Mitigating Tool Squatting and Rug Pull Attacks in MCP](https://arxiv.org/abs/2506.01333v1) | arXiv v1 | 2025-06-02 |
 | `source-postmark` | [postmark-mcp npm malicious backdoor](https://www.paloaltonetworks.com/blog/security-operations/postmark-mcp-npm-malicious-backdoor/) | web page as stored 2026-12-25 | 2025-09-25 |
 | `source-cooldown-woodruff` | [We should all be using dependency cooldowns](https://blog.yossarian.net/2025/11/21/We-should-all-be-using-dependency-cooldowns) | web page as stored 2026-12-26 | 2025-11-21 |
