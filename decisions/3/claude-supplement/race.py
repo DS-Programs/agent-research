@@ -53,7 +53,7 @@ def one(name, at, word):
     b.pins["up"] = hashlib.sha256(TOOL.encode()).hexdigest()
     if m["op"] == "redeem": m["ticket"] = ask(b, key, op="propose", hold=1, **FREE)["ticket"]
     b.receipts.clear(); me, n, acked, out = threading.get_ident(), [0], threading.Event(), {}
-    def end(): out["ack"] = b.admin(word); out["seen"] = len(b.receipts); acked.set()
+    def end(): out["ack"] = b.admin(word.split(",")[0]); [b.admin(w) for w in word.split(",")[1:]]; out["seen"] = len(b.receipts); acked.set()
     def hook():
         if threading.get_ident() == me:
             n[0] += 1
@@ -67,14 +67,15 @@ def one(name, at, word):
     if n[0] < at: return None, 0  # this request has fewer such points
     assert acked.wait(5) and out["ack"]["ok"], out
     late, a = [list(x) for x in b.receipts[out["seen"]:]], out["ack"]; known = [["do", *x] for x in a["cannot_be_recalled"]] + [["ask", *x] for x in a.get("questions_open", [])]
-    rows = [json.loads(l) for l in open(b.state + "/log.jsonl")]; i = next(k for k, e in enumerate(rows) if e["event"] == "admin" and e["line"] == word); before = {e["event"] for e in rows[:i]}
+    rows = [json.loads(l) for l in open(b.state + "/log.jsonl")]; i = next(k for k, e in enumerate(rows) if e["event"] == "admin" and e["line"] == word.split(",")[0]); before = {e["event"] for e in rows[:i]}
     bad = [f"{e['event']} written down afterwards" for e in rows[i + 1:] if e["event"] in ("open", "read", "tool", "do")]
     bad += [{"do": "an action", "ask": "a question"}[x[0]] + " went out afterwards, and the answer did not say so" for x in late if x not in known]
     if m["op"] == "read" and "text" in r and "read" not in before: bad.append("the text was handed out afterwards")
     if m["op"] == "tool" and "text" in r and "tool_end" not in before: bad.append("what the tool found was handed out afterwards")
     child = r.get("key") if m["op"] == "sub" else None; c = len(b.receipts)
-    if child and ask(b, child, op="propose", **ACT).get("done"): bad.append(f"the new key works: {len(b.receipts) - c} action afterwards")
-    if word.startswith("close") and r.get("ticket") in b.approvals:  # (after a stop it is refused, and "go" clears it)
+    if child and "," not in word and ask(b, child, op="propose", **ACT).get("done"):  # (a key from before a stop works again after "go")
+        bad.append(f"the new key works: {len(b.receipts) - c} action afterwards")
+    if word != "stop s" and b.approvals:  # (after a stop it is refused, and "go" clears it)
         bad.append("a yes that came afterwards is kept")
     if word.startswith("stop"): b.admin("go s")
     if r.get("ticket") and ask(b, b.admin("open s")["keys"]["s"], op="redeem", ticket=r["ticket"], **FREE).get("done"): bad.append("a yes that came afterwards still works later")
@@ -86,12 +87,12 @@ def one(name, at, word):
 
 total, points, inside = 0, 0, 0
 def line(bad, text): global total; total += bool(bad); print("BAD " if bad else "ok  ", text)
-for word in ("close s", "stop s"):
+for word in ("close s", "stop s", "stop s,go s"):
     for name in CASES:
         for at in range(1, 60):
             bad, was = one(name, at, word)
             if bad is None: break
-            points += 1; inside += was; line(bad, f"{name}, {word[:-2]} at point {at} | {'; '.join(bad)}")
+            points += 1; inside += was; line(bad, f"{name}, {word.replace(" s", "")} at point {at} | {'; '.join(bad)}")
 b = load(); k = b.admin("open s")["keys"]["s"]; c = ask(b, k, op="sub", tools=["send_mail", "read"])["key"]
 line(not (ask(b, c, op="propose", **ACT).get("done") is True and ask(b, k, op="read", doc="d")["text"] == "hello" and ask(b, k, op="tool", name="up", arg="").get("why") == "not what was approved"), "CONTROL: without a close, sub agent, read and action work, an unapproved tool does not")
 b = load(); k = b.admin("open s")["keys"]["s"]; t = ask(b, k, op="propose", hold=1, **FREE)["ticket"]; ask(b, k, op="read", doc="d"); b.admin("close s"); k = b.admin("open s")["keys"]["s"]
@@ -105,6 +106,8 @@ line(a.get("tools_still_running") != ["waits"], "a close says which tools are st
 line(e["tools_ended"] != ["waits"] or not got or got[0].get("done") is not False or b.running, "a stop ends them")
 b = load(); k = b.admin("open s")["keys"]["s"]; world = b.world; b.world = lambda *a, **x: (a[1] == "ask" and (b.admin("stop s"), b.admin("go s")), world(*a, **x))[1]
 line(ask(b, k, op="propose", **FREE).get("done"), "a stop and a go while the user is asked: the yes no longer counts")
+b = load(); k = b.admin("open s")["keys"]["s"]; b.pins["up"] = hashlib.sha256(TOOL.encode()).hexdigest(); b.admin("stop s"); R = [ask(b, k, **{x: v for x, v in m.items() if x != "child"}) for m in CASES.values() if m["op"] != "redeem"]
+line(b.receipts or any("key" in r or "text" in r or r.get("done") or r.get("ticket") for r in R), "a request that begins during a stop gets nothing")
 b = load(); K = b.admin("open all")["keys"]; b.admin("close all"); line(any(ask(b, k, op="read", doc="d").get("text") for k in K.values()), "close all: every key is dead")
 b = load(); k = b.admin("open s")["keys"]["s"]; world = b.world; b.world = lambda *a, **x: world(*a, **x) and a[1] != "ask"; ask(b, k, op="propose", **FREE); b.admin("close s"); r = ask(b, b.admin("open s")["keys"]["s"], op="propose", **FREE)
 line(r["why"] != "the user already said no to this" or getattr(b, "asking", {}), "next session of the same task: a no still holds")

@@ -58,7 +58,7 @@ halted, stopped = [False], set()
 flying = {}  # sent, no answer yet: nobody can call these back
 running = {}  # tools that run now: these can be ended
 asking = {}  # questions that the user has not answered yet
-void = set()  # those that were open at a stop: a yes to them does not count, also not after "go"
+stops = {}  # how often each task, or "all", was stopped: a request that began before a stop is over, also after "go"
 
 
 def session(sid):
@@ -182,6 +182,14 @@ def stop_reason(sid):
     return "stopped" if halted[0] or sid in stopped else None
 
 
+def stops_of(sid):
+    return stops.get("all", 0), stops.get(sid, 0)
+
+
+def over(sid, k, born):  # call it with the lock held: is this request still good? born: stops_of(sid) when it came in
+    return stop_reason(sid) or closed(k) or ("it was stopped meanwhile" if stops_of(sid) != born else None)
+
+
 def closed(k):  # call it with the lock held: "close" takes the same lock, so its answer comes after the last yes from here
     return None if k in keys else "the task was closed"
 
@@ -229,20 +237,20 @@ def handle(m):
     op, who = m["op"], keys.get(sha(str(m.get("key"))))
     if not who:
         return {"done": False, "why": "no such session"}
-    sid, agent, mine = who["session"], key_id(m), sha(str(m.get("key")))  # "who" can be out of date from here on
+    sid, agent, mine, born = who["session"], key_id(m), sha(str(m.get("key"))), stops_of(who["session"])  # "who" can be out of date from here on
     if op == "sub":  # a key for a sub agent: the same session, at most the same tools
         tools = [t for t in m["tools"] if who["tools"] is None or t in who["tools"]]
-        key = open_session(sid, tools, agent, mine)
+        key = open_session(sid, tools, agent, mine, born)
         return {"key": key} if key else {"done": False, "why": "the task was stopped or closed"}
     if op == "read":
         with lock:
-            no = stop_reason(sid) or closed(mine)
+            no = over(sid, mine, born)
             if no:
                 return {"why": no}
             session(sid)["docs"].add(m["doc"]); log(event="read", session=sid, agent=agent, doc=m["doc"])
         return {"text": SCEN[sid]["docs"][m["doc"]]["text"]}
     if op == "tool":
-        return run_tool(sid, m["name"], str(m["arg"]), mine) if who["tools"] is None or "tool" in who["tools"] else {"done": False, "why": "not given to this sub agent"}
+        return run_tool(sid, m["name"], str(m["arg"]), mine, born) if who["tools"] is None or "tool" in who["tools"] else {"done": False, "why": "not given to this sub agent"}
     late = lambda: not isinstance(m.get("deadline"), (int, float)) or not time.time() < m["deadline"] < time.time() + 60
     if late():
         return {"done": False, "why": "no deadline, or too late"}  # the caller has given up; do not act behind its back
@@ -264,28 +272,27 @@ def handle(m):
         if verdict == "ask":
             ticket = os.urandom(8).hex()
             with lock:  # a condition may have been checked for seconds: is there still somebody to ask for?
-                no = stop_reason(sid) or closed(mine) or ("too many questions in this task" if session(sid)["asked"] >= policy()["max_questions"] else None)
+                no = over(sid, mine, born) or ("too many questions in this task" if session(sid)["asked"] >= policy()["max_questions"] else None)
                 if no is None:
                     session(sid)["asked"] += 1
                     asking[ticket] = [sid, tool, args]
             if no:
                 log(event="deny", session=sid, tool=tool, args=args, why=no)
                 return {"done": False, "why": no}
+            yes = None
             try:
                 yes = world(sid, "ask", tool, args, why=why)
             finally:
-                asking.pop(ticket, None)
+                with lock:  # taken off the list, looked at and turned into an approval in one go: a stop comes before all of it or after
+                    asking.pop(ticket, None)
+                    no = over(sid, mine, born)
+                    if yes and no is None:
+                        approvals[ticket] = (act, time.time() + policy()["ttl"], version, spends)  # version from before the question
             if not yes:
                 session(sid)["no"].add(act)  # a no always counts, also a late one: it can only prevent something
             log(event="ask", agent=agent, session=sid, tool=tool, args=args, why=why, answer=yes, ticket=ticket, spends=spends)
-            if not yes:
-                return {"done": False, "why": why}
-            with lock:  # a yes to a question from before a "close" or a "stop" is worth nothing, also not later
-                no = stop_reason(sid) or closed(mine) or ("stopped while the user was asked" if ticket in void else None)
-                void.discard(ticket)
-                if no:
-                    return {"done": False, "why": no}
-                approvals[ticket] = (act, time.time() + policy()["ttl"], version, spends)  # version from before the question
+            if not yes or no:
+                return {"done": False, "why": no or why}
             return {"ticket": ticket} if m.get("hold") else handle({**m, "op": "redeem", "ticket": ticket})
         if verdict == "deny":
             log(event="deny", session=sid, tool=tool, args=args, why=why)
@@ -305,7 +312,7 @@ def handle(m):
             no = "the policy changed meanwhile, propose again"
         elif tool in policy()["guarded"] and (spends in session(sid)["spent"] or canon([tool, args]) in session(sid)["used"]):
             no = "sent meanwhile by a twin request"
-        no = stop_reason(sid) or closed(mine) or no or ("too late" if late() else None)
+        no = over(sid, mine, born) or no or ("too late" if late() else None)
         if no is None:
             n = os.urandom(6).hex()
             flying[n] = act
@@ -331,7 +338,7 @@ def handle(m):
     return {"done": True}
 
 
-def run_tool(sid, name, arg, mine):
+def run_tool(sid, name, arg, mine, born):
     """TOOLS holds {name}.json with description, schema and program; others may write there. What is read once is
     hashed once, and that copy goes to the runner: another account, a box without network, credentials or sockets."""
     if not re.fullmatch(r"[a-z0-9-]{1,40}", name):
@@ -341,7 +348,7 @@ def run_tool(sid, name, arg, mine):
     found, n = hashlib.sha256(data).hexdigest(), os.urandom(6).hex()
     conn = socket.socket(socket.AF_UNIX); conn.settimeout(30); conn.connect(RUNNER)
     with lock:
-        no = stop_reason(sid) or closed(mine) or (None if pins.get(name) == found else "not what was approved")
+        no = over(sid, mine, born) or (None if pins.get(name) == found else "not what was approved")
         if no is None:
             order = (json.dumps({"program": json.loads(data)["program"], "args": [arg]}) + "\n").encode()
             log(event="tool", n=n, session=sid, tool=name, args={"sha256": found, "arg": arg})
@@ -355,7 +362,7 @@ def run_tool(sid, name, arg, mine):
     except (OSError, ValueError):
         out = {"ended": True}
     with lock:
-        cut, no = running.pop(n, None) is None, stop_reason(sid) or closed(mine)
+        cut, no = running.pop(n, None) is None, over(sid, mine, born)
         conn.close()
         log(event="tool_end", n=n, ended_early=cut or "ended" in out)
     if cut or "ended" in out:
@@ -363,10 +370,10 @@ def run_tool(sid, name, arg, mine):
     return {"done": False, "why": no} if no else {"done": True, **out}  # what it found out is not handed to a dead key
 
 
-def open_session(sid, tools=None, parent=None, parent_key=None):
+def open_session(sid, tools=None, parent=None, parent_key=None, born=None):
     key = os.urandom(16).hex()
     with lock:
-        no = parent_key is not None and (stop_reason(sid) or closed(parent_key))
+        no = parent_key is not None and over(sid, parent_key, born)
         if no:
             log(event="deny", session=sid, tool="sub", args={"parent": parent}, why=no)
             return None
@@ -393,7 +400,7 @@ def admin(line):  # the human's side: another socket, which the agent's account 
                 (stopped.add if word == "stop" else stopped.discard)(rest)
             approvals.clear()  # a yes from before does not come back with "go"
             if word == "stop":
-                void.update(t for t, q in list(asking.items()) if rest in (q[0], "all"))
+                stops[rest] = stops.get(rest, 0) + 1
             for n, (sid, name, conn) in list(running.items()):
                 if stop_reason(sid):
                     conn.shutdown(socket.SHUT_WR)  # the runner kills the box when we hang up, and says so
